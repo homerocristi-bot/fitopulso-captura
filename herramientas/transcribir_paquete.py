@@ -15,6 +15,16 @@ sha = lambda b: hashlib.sha256(b).hexdigest()
 PROMPT = "Asesoría agronómica en tomate: desbrote, deshoje, polilla del tomate, mosquita blanca, Brix, conductividad, riego, invernadero."
 
 
+def a_wav(ruta):
+    """Convierte a WAV 16 kHz con ffmpeg si está disponible (PyAV no lee AMR de la grabadora del teléfono).
+    La conversión es una copia de trabajo: el original del paquete no se toca."""
+    import shutil, subprocess
+    if not shutil.which("ffmpeg"): return ruta
+    salida = ruta + ".16k.wav"
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", ruta, "-ac", "1", "-ar", "16000", salida])
+    return salida if r.returncode == 0 else ruta
+
+
 def cargar_motor(nombre, modelo):
     if nombre == "prueba":
         return lambda ruta: "transcripción de prueba del audio " + os.path.basename(ruta)[:12], "prueba"
@@ -55,7 +65,7 @@ def main():
                 if arc["tipo"] != "audio" or arc["sha256"] in hechos: continue
                 ruta = os.path.join(tmp, os.path.basename(originales[arc["sha256"]]))
                 with open(ruta, "wb") as f: f.write(archivos[originales[arc["sha256"]]])
-                texto = transcribir(ruta)
+                texto = transcribir(a_wav(ruta))
                 if not texto: continue
                 r.setdefault("transcripciones", []).append({
                     "texto": texto, "sha256": sha(texto.encode("utf-8")), "motor": motor, "audio_sha256": arc["sha256"],
