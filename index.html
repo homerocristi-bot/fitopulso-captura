@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FitoPulso Captura</title>
+<meta name="description" content="Captura en terreno sin conexión: dictado con audio original, fotos y borrador para revisar. Demostración con datos sintéticos.">
+<meta name="theme-color" content="#1f6b3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="wrap" id="app">
+  <header>
+    <h1>Captura en terreno</h1>
+    <span id="net" class="pill on">Con conexión</span>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+  <p class="note">Demostración PFM-1 con <b>datos sintéticos</b>. Todo se guarda primero en este teléfono, con su huella SHA-256, y funciona sin señal.</p>
+  <div id="fatal" class="err" hidden></div>
+
+  <section class="card" aria-labelledby="h-predio">
+    <h2 id="h-predio">1. Predio y sector</h2>
+    <select id="predio" aria-label="Predio"></select>
+    <div class="chips" id="sectores" role="group" aria-label="Sector"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-obs">
+    <h2 id="h-obs">2. Observación</h2>
+    <div class="rowbig">
+      <button class="b big p" id="dictar" aria-pressed="false">🎙 Dictar</button>
+      <label class="b big" for="fFoto">📷 Foto<input id="fFoto" type="file" accept="image/*" capture="environment"></label>
+    </div>
+    <div id="grabando" class="recbox" hidden>
+      <div class="recrow"><span class="dot"></span><b id="recT">0:00</b><span class="note" id="recInfo"></span></div>
+      <div class="meter"><i id="nivel"></i></div>
+      <div class="live" id="vivo" aria-live="polite"></div>
+    </div>
+    <details class="more">
+      <summary>Más formas de agregar</summary>
+      <div class="row">
+        <button class="b" id="camApp">Cámara dentro de la app</button>
+        <label class="b" for="fFoto2">Fotos de la galería<input id="fFoto2" type="file" accept="image/*" multiple></label>
+        <label class="b" for="fAudio">Grabadora del sistema<input id="fAudio" type="file" accept="audio/*" capture></label>
+        <label class="b" for="fAudio2">Audio guardado<input id="fAudio2" type="file" accept="audio/*,video/mp4,video/webm,.m4a,.amr,.3gp,.ogg,.opus,.wav,.mp3"></label>
+      </div>
+      <label class="chk"><input type="checkbox" id="optVivo" checked> Texto en vivo mientras dicto (usa el reconocimiento de voz del teléfono; el audio original se guarda siempre)</label>
+      <label class="chk"><input type="checkbox" id="optGps" checked> Guardar la ubicación GPS del registro</label>
+    </details>
+    <div class="att" id="adjuntos"></div>
+    <label for="texto">Nota escrita (opcional)</label>
+    <textarea id="texto" placeholder="Escribe o usa el micrófono del teclado. Ejemplo: en el sector 2 hay que eliminar brotes y bajar plantas; se ve polilla del tomate en hojas, no hay daño en fruta; Brix 5,2."></textarea>
+    <div class="row"><button class="b p" id="guardar">Guardar en el teléfono</button><button class="b" id="limpiar">Descartar</button></div>
+    <div id="msg" class="note" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-reg">
+    <h2 id="h-reg">3. Registros y borradores</h2>
+    <p class="note" id="resumen"></p>
+    <div id="lista" class="lista"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-resp">
+    <h2 id="h-resp">4. Respaldo y recuperación</h2>
+    <p class="note" id="respEstado"></p>
+    <div class="row">
+      <button class="b p" id="exportar">Respaldar: crear paquete</button>
+      <label class="b" for="fImport">Recuperar desde paquete<input id="fImport" type="file" accept=".zip,application/zip"></label>
+    </div>
+    <p class="note">El paquete (.zip) lleva cada original intacto, los registros y un archivo <span class="mono">SHA256SUMS</span> para verificarlo en cualquier computador. Compártelo a Drive, correo o WhatsApp. Al recuperarlo, la app comprueba cada huella antes de aceptar un archivo.</p>
+    <div id="respMsg" class="note" role="status" aria-live="polite"></div>
+    <details class="more" id="srvBox">
+      <summary>Servidor de sincronización (opcional, de prueba)</summary>
+      <label for="srvUrl">Dirección del servidor</label>
+      <input type="text" id="srvUrl" inputmode="url" placeholder="https://…" autocomplete="off">
+      <div class="row"><button class="b" id="srvGuardar">Guardar dirección</button><button class="b" id="srvSync">Sincronizar ahora</button><button class="b" id="srvBajar">Recuperar del servidor</button></div>
+      <p class="note">Con una dirección guardada, la app sincroniza sola al volver la señal. Cada original se sube una vez, el servidor recalcula su huella y la app la compara.</p>
+      <div id="srvMsg" class="note" role="status"></div>
+    </details>
+  </section>
+
+  <details class="card" id="diag">
+    <summary>Diagnóstico de este teléfono</summary>
+    <p class="note" id="almac"></p>
+    <div class="row"><button class="b" id="autoprueba">Probar micrófono, cámara y almacenamiento</button><button class="b" id="verificar">Verificar huellas locales</button></div>
+    <pre id="verRes" class="mono out" role="status"></pre>
+    <div class="row"><button class="b" id="copiarDiag">Copiar resultado</button><button class="b danger" id="borrarTodo">Borrar datos de este teléfono</button></div>
+    <p class="note">Versión <span id="ver" class="mono"></span></p>
+  </details>
+</div>
+
+<div class="bar" id="bar">
+  <button class="b" id="instalar" hidden>Instalar app</button>
+  <button class="b p" id="respaldarBar">Respaldar pendientes</button>
+</div>
+
+<dialog id="dlg"><div class="in" id="dlgIn"></div></dialog>
+<dialog id="dlgCam"><div class="in">
+  <video id="camVideo" playsinline muted autoplay></video>
+  <div class="row"><button class="b p" id="camTomar">Tomar foto</button><button class="b" id="camCerrar">Cerrar</button></div>
+  <div id="camMsg" class="note"></div>
+</div></dialog>
+
+<script src="zip.js"></script>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
