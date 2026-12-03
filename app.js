@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.03-1";
+const VERSION = "2026.12.03-2";
 const PREDIOS = [
   { id: "p-tilos", nombre: "Agrícola Los Tilos (sintético)", sectores: [
     { id: "s1", n: "Sector 1", d: "Invernadero · tomate larga vida · 0,5 ha" },
@@ -13,18 +13,7 @@ const PREDIOS = [
   { id: "p-sanramon", nombre: "Parcela San Ramón (sintético)", sectores: [
     { id: "s1", n: "Sector 1", d: "Aire libre · tomate de consumo fresco · 1,5 ha" },
     { id: "s2", n: "Sector 2", d: "Invernadero · tomate larga vida · 0,3 ha" }] }];
-/* Labores de tomate reconocidas en el dictado. La lectura propone; el asesor confirma. */
-const LABORES = [
-  ["desbrote", /desbrot|\b(elimin|sac|quit|retir|cort|limpi)\w*\s+(\w+\s+){0,2}(brotes|chupones|hijuelos|axilares)/i],
-  ["deshoje", /deshoj|\b(elimin|sac|quit|retir|cort|baj)\w*\s+(\w+\s+){0,2}hojas/i],
-  ["bajada y tutorado de plantas", /tutor|enrollar|enrolla|\bbaj\w*\s+(las\s+)?plantas|descolg/i],
-  ["despunte", /despunt|\bcap(ar|en|aron)\b/i],
-  ["raleo de racimos o frutos", /ralea|raleo/i],
-  ["riego", /\breg(ar|aron|ó)\b|riego|goteo|gotero/i],
-  ["aplicación fitosanitaria o nutricional", /\baplic\w+|fumig|pulveriz/i],
-  ["monitoreo", /monitore|trampa|revisar|muestre/i]];
-const BROTES = /\b(brotes|chupones|hijuelos|axilares)\b/i;
-const CATS = ["observación", "medición", "hipótesis", "problema sanitario", "trabajo indicado", "ejecución declarada", "recomendación"];
+const { CATS, LABORES } = FPReglas; // reglas de tomate en reglas.js (comparten pruebas con Node)
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -140,6 +129,7 @@ async function analizarAudio(blob) {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 async function iniciarDictado() {
+  iniciarGps();
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { $("msg").innerHTML = '<span class="err">Este navegador no permite grabar dentro de la página. Usa «Más formas de agregar → Grabadora del sistema».</span>'; return; }
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
@@ -155,12 +145,14 @@ async function iniciarDictado() {
     const loop = () => { if (!r.activo) return; an.getByteTimeDomainData(d); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v - 128)); $("nivel").style.width = Math.min(100, m / 128 * 220) + "%"; $("recT").textContent = mmss((Date.now() - r.t0) / 1000); requestAnimationFrame(loop); };
     loop();
   } catch (e) {}
-  if ($("optVivo").checked && SR) {
+  if ($("optVivo").checked && SR && !enLinea) r.srErr = "sin conexión";
+  else if ($("optVivo").checked && SR) {
     const start = () => {
       try {
         const s = new SR(); s.lang = "es-CL"; s.continuous = true; s.interimResults = true; r.sr = s;
         s.onresult = (ev) => { let p = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i]; if (x.isFinal) r.finales.push(x[0].transcript.trim()); else p += x[0].transcript; } r.parcial = p; pintarVivo(r); };
-        s.onerror = (ev) => { r.srErr = ev.error; pintarVivo(r); };
+        s.onstart = () => { r.srInicio = true; };
+        s.onerror = (ev) => { if (ev.error !== "no-speech" || !r.srErr) r.srErr = ev.error; pintarVivo(r); };
         s.onend = () => { if (r.activo && !["not-allowed", "service-not-allowed", "audio-capture", "language-not-supported"].includes(r.srErr)) setTimeout(start, 250); };
         s.start();
       } catch (e) { r.srErr = e.message; }
@@ -171,8 +163,18 @@ async function iniciarDictado() {
   $("dictar").textContent = "■ Detener y guardar audio"; $("dictar").setAttribute("aria-pressed", "true");
   $("grabando").hidden = false; $("recInfo").textContent = (mime || "formato del navegador").split(";")[0]; pintarVivo(r);
 }
+const SR_ERR = {
+  "network": "necesita internet (el reconocimiento de voz de Chrome funciona en servidores de Google)",
+  "not-allowed": "el permiso de micrófono para el reconocimiento de voz está bloqueado",
+  "service-not-allowed": "el teléfono no permite el reconocimiento de voz en esta app (revisa que la app de Google esté instalada y actualizada)",
+  "audio-capture": "el micrófono está ocupado por la grabación; este teléfono no permite grabar y reconocer a la vez",
+  "language-not-supported": "el español de Chile no está disponible en el reconocimiento de voz del teléfono",
+  "no-speech": "no detectó voz", "aborted": "se interrumpió",
+  "no disponible en este navegador": "este navegador no tiene reconocimiento de voz",
+  "sin conexión": "necesita internet y ahora no hay señal" };
+const srTexto = (e) => SR_ERR[e] || e;
 function pintarVivo(r) {
-  const err = r.srErr ? `<span class="note">Texto en vivo no disponible (${esc(r.srErr)}). El audio se graba igual.</span>` : "";
+  const err = r.srErr && r.srErr !== "no-speech" ? `<span class="warn">Texto en vivo no disponible: ${esc(srTexto(r.srErr))}. El audio se graba igual y se puede transcribir después.</span>` : "";
   $("vivo").innerHTML = esc(r.finales.join(" ")) + (r.parcial ? ` <span class="int">${esc(r.parcial)}</span>` : "") + (err ? "<br>" + err : "");
 }
 async function detenerDictado() {
@@ -187,8 +189,11 @@ async function detenerDictado() {
   const info = await analizarAudio(blob); info.duracion_s = info.duracion_s || Math.round((Date.now() - r.t0) / 100) / 10;
   addFile(blob, "audio", { ...info, grabado_en_app: true });
   const texto = r.finales.join(" ").trim();
+  const vivo = !$("optVivo").checked ? { estado: "apagado" } : texto ? { estado: "ok" } : { estado: "sin texto", error: r.srErr || (r.srInicio ? "no-speech" : "no inició") };
+  state.pend[state.pend.length - 1].texto_en_vivo = vivo;
   if (texto) { state.transc.push({ texto, motor: "reconocimiento de voz del teléfono (es-CL, en vivo)", ref: state.pend[state.pend.length - 1] }); drawPend(); }
-  $("msg").innerHTML = info.silencio ? '<span class="err">El audio parece silencio. Revisa que otra app no esté usando el micrófono.</span>' : `<span class="ok">Audio de ${mmss(info.duracion_s)} listo para guardar.</span>${texto ? "" : r.srErr ? "" : " Sin texto en vivo."}`;
+  $("msg").innerHTML = info.silencio ? '<span class="err">El audio parece silencio. Revisa que otra app no esté usando el micrófono.</span>'
+    : `<span class="ok">Audio de ${mmss(info.duracion_s)} listo para guardar.</span>` + (vivo.estado === "sin texto" ? ` <span class="warn">Sin texto en vivo: ${esc(srTexto(vivo.error))}.</span>` : "");
 }
 $("dictar").onclick = () => state.rec ? detenerDictado() : iniciarDictado();
 
@@ -210,14 +215,26 @@ $("camTomar").onclick = async () => {
   $("camMsg").textContent = "Foto agregada (" + fmtB(blob.size) + "). Puedes tomar otra o cerrar.";
 };
 
-/* ================= GPS (opcional, no bloquea) ================= */
-function gps() {
-  if (!$("optGps").checked || !navigator.geolocation) return Promise.resolve(null);
-  return new Promise((res) => {
-    const t = setTimeout(() => res(null), 4000);
-    navigator.geolocation.getCurrentPosition((p) => { clearTimeout(t); res({ lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6), precision_m: Math.round(p.coords.accuracy), ts: new Date(p.timestamp).toISOString() }); },
-      () => { clearTimeout(t); res(null); }, { enableHighAccuracy: true, timeout: 3800, maximumAge: 60000 });
-  });
+/* ================= GPS (opcional, no bloquea) =================
+   Se empieza a buscar la ubicación apenas se abre la app o se empieza a capturar, para que al guardar ya haya una posición
+   (sin datos móviles el GPS puede tardar más de un minuto en la primera posición). */
+const geo = { pos: null, error: null, watch: null };
+function iniciarGps() {
+  if (!$("optGps").checked || !navigator.geolocation || geo.watch !== null) return;
+  geo.watch = navigator.geolocation.watchPosition(
+    (p) => { geo.pos = { lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6), precision_m: Math.round(p.coords.accuracy), ts: new Date(p.timestamp).toISOString() }; geo.error = null; },
+    (e) => { geo.error = e.code === 1 ? "permiso de ubicación denegado" : e.code === 2 ? "GPS sin posición (¿ubicación del teléfono apagada?)" : "GPS sin posición todavía"; if (e.code === 1) { navigator.geolocation.clearWatch(geo.watch); geo.watch = null; } },
+    { enableHighAccuracy: true, maximumAge: 120000, timeout: 60000 });
+}
+function detenerGps() { if (geo.watch !== null) { navigator.geolocation.clearWatch(geo.watch); geo.watch = null; } }
+$("optGps").onchange = () => { if ($("optGps").checked) iniciarGps(); else detenerGps(); };
+async function gps() {
+  if (!$("optGps").checked) return { ubicacion: null, estado: "apagado" };
+  if (!navigator.geolocation) return { ubicacion: null, estado: "este navegador no da ubicación" };
+  iniciarGps();
+  for (let i = 0; i < 30 && !geo.pos && geo.error !== "permiso de ubicación denegado"; i++) await new Promise((r) => setTimeout(r, 100));
+  const fresca = geo.pos && Date.now() - Date.parse(geo.pos.ts) < 5 * 60000;
+  return fresca ? { ubicacion: geo.pos, estado: "ok" } : { ubicacion: null, estado: geo.error || "GPS sin posición todavía" };
 }
 
 /* ================= guardar: original inmutable + huella + relectura ================= */
@@ -235,10 +252,11 @@ $("guardar").onclick = async () => {
       archivos.push({ sha256: h, tipo: a.kind, mime: f.type || "", nombre: f.name || "", bytes: f.size, ...(a.duracion_s ? { duracion_s: a.duracion_s } : {}), ...(a.grabado_en_app ? { grabado_en_app: true } : {}) });
       blobs.push({ sha256: h, blob: new Blob([f], { type: f.type || "" }), bytes: f.size, mime: f.type || "", creado: new Date().toISOString() });
     }
-    const ahora = new Date().toISOString(), id = uid();
+    const ahora = new Date().toISOString(), id = uid(); const g = await gps();
     const reg = {
       esquema: "fitopulso-captura/registro-v1", id, rev: 1, creado: ahora, modificado: ahora, dispositivo,
-      predio: { id: p.id, nombre: p.nombre }, sector: { id: s.id, n: s.n, d: s.d }, ubicacion: await gps(),
+      predio: { id: p.id, nombre: p.nombre }, sector: { id: s.id, n: s.n, d: s.d }, ubicacion: g.ubicacion,
+      captura: { gps: g.estado, texto_en_vivo: state.pend.filter((a) => a.texto_en_vivo).map((a) => a.texto_en_vivo), app: VERSION },
       original: { texto, sha256_texto: await shaTxt(texto), archivos },
       transcripciones: [], lecturas: [], revisiones: [], sync: {}
     };
@@ -256,65 +274,42 @@ $("guardar").onclick = async () => {
     // borrador inmediato y sin conexión (lectura por reglas)
     await generarLectura(id);
     limpiar();
-    $("msg").innerHTML = `<span class="ok">Guardado y verificado en el teléfono</span> · ${archivos.length} archivo(s)${reg.ubicacion ? " · con GPS" : ""}. Borrador listo en «Registros».`;
+    $("msg").innerHTML = `<span class="ok">Guardado y verificado en el teléfono</span> · ${archivos.length} archivo(s) · ${reg.ubicacion ? "con GPS (±" + reg.ubicacion.precision_m + " m)" : '<span style="color:var(--soil)">sin GPS: ' + esc(g.estado) + "</span>"}. ${reg.lecturas?.length || baseTexto(reg).trim() ? "Borrador listo en «Registros»." : "Transcribe el audio para tener borrador."}`;
     render();
   } catch (e) { $("msg").innerHTML = `<span class="err">No se pudo guardar: ${esc(e.message || e)}. Lo capturado sigue en pantalla.</span>`; }
   finally { $("guardar").disabled = false; }
 };
 
-/* ================= borrador por reglas (sin conexión) ================= */
-function baseTexto(r) {
-  const partes = [];
-  if (r.original.texto.trim()) partes.push(r.original.texto.trim());
-  const ult = r.transcripciones.length ? r.transcripciones[r.transcripciones.length - 1] : null;
-  if (ult) partes.push(ult.texto.trim());
-  return partes.join(". ");
-}
-function reglas(r) {
-  const t = baseTexto(r);
-  const frases = t.split(/[.;\n]+|,\s*(?=(?:y|pero|no|hay|se|calibre|recomiendo)\s)/i).map((s) => s.trim()).filter(Boolean);
-  const K = [["recomendación", /recomiend|sugiero|convendr[íi]a/i], ["ejecución declarada", /(se |ya |ayer )?(aplic[óo]|aplicaron|regaron|desbrotaron|deshojaron|se hizo|hicieron|pasaron)\b/i], ["trabajo indicado", /hay que|tienen que|falta|aplicar|regar|desbrotar|deshojar|eliminar|sacar|bajar|revisar|monitorear|programar|mejorar/i], ["medición", /\d+[,.]?\d*\s*(mm|mil[íi]metros|cm|ds\/m|ms|°|grados|brix|%|kg|litros|l\/ha|ppm)|\bbrix\b|calibre|\bce\b|\bph\b|conductividad/i], ["hipótesis", /puede ser|podr[íi]a ser|parece|posible|quiz[áa]s|sospecho/i], ["problema sanitario", /polilla|tuta|mosquita blanca|mosca blanca|trips|pulg[óo]n|ara[ñn]it|o[íi]dio|botrytis|tiz[óo]n|cancro|peca bacteriana|virus|pudrici[óo]n apical|nematodo|fusarium|alternaria|minador|plaga|hongo|daño/i]];
-  const num = { uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6 }; const m = t.match(/sector\s+(\d+|uno|dos|tres|cuatro|cinco|seis)/i);
-  const sm = m ? "Sector " + (num[m[1].toLowerCase()] || m[1]) : null;
-  return {
-    sector_mencionado: sm, resumen: "Lectura automática por reglas (tomate), hecha en el teléfono sin conexión. Revisa cada ítem.",
-    items: frases.map((f) => {
-      const c = (K.find(([, re]) => re.test(f)) || ["observación"])[0]; const dudas = [];
-      if (/\bno\b|\bsin\b/i.test(f)) dudas.push("contiene negación: confirmar sentido");
-      let labor = (LABORES.find(([, re]) => re.test(f)) || [null])[0];
-      // En tomate «brotes» casi siempre es desbrote (eliminarlos). Si el verbo no lo dice, se propone y se marca la duda.
-      if (BROTES.test(f) && labor !== "desbrote") {
-        const verbo = (f.match(/([a-záéíóúñ]+)\s+(?:(?:los|las|el|la|unos|unas|esos|estos|todos|todas)\s+)*(?:brotes|chupones|hijuelos|axilares)/i) || [])[1];
-        labor = "desbrote";
-        dudas.push(`no queda claro qué hacer con los brotes${verbo ? " («" + verbo + "»)" : ""}; en tomate la labor habitual es desbrote (eliminar brotes). Confirmar`);
-      }
-      return { categoria: labor && c === "observación" ? "trabajo indicado" : c, texto: f, frase_origen: f, labor, duda: dudas.length > 0, motivo_duda: dudas.join("; ") || null };
-    })
-  };
-}
-function validar(r, lec) {
-  const t = baseTexto(r);
-  lec.items = (lec.items || []).map((it) => {
-    const x = { categoria: CATS.includes(it.categoria) ? it.categoria : "observación", texto: String(it.texto || ""), frase_origen: String(it.frase_origen || ""), labor: it.labor || null, duda: !!it.duda, motivo_duda: it.motivo_duda || null };
-    if (!CATS.includes(it.categoria)) { x.duda = true; x.motivo_duda = (x.motivo_duda ? x.motivo_duda + "; " : "") + "categoría no reconocida: " + it.categoria; }
-    if (!x.frase_origen || !t.includes(x.frase_origen)) { x.duda = true; x.motivo_duda = (x.motivo_duda ? x.motivo_duda + "; " : "") + "la frase de origen no aparece en el dictado"; }
-    return x;
+/* ================= borrador por reglas (sin conexión) =================
+   Fuentes de un registro: la nota escrita y, por cada audio, su transcripción más reciente. Todas entran al borrador. */
+function fuentes(r) {
+  const out = [];
+  if (r.original.texto.trim()) out.push({ id: "nota", tipo: "nota", etiqueta: "nota escrita", texto: r.original.texto, sha256: r.original.sha256_texto });
+  const audios = r.original.archivos.filter((a) => a.tipo === "audio");
+  audios.forEach((a, i) => {
+    const ts = r.transcripciones.filter((t) => t.audio_sha256 === a.sha256 || (!t.audio_sha256 && i === 0));
+    const t = ts[ts.length - 1];
+    if (t) out.push({ id: a.sha256, tipo: "audio", etiqueta: "audio " + (i + 1) + (audios.length > 1 ? " de " + audios.length : ""), texto: t.texto, sha256: t.sha256, motor: t.motor });
   });
-  lec.sector_distinto = !!(lec.sector_mencionado && lec.sector_mencionado.toLowerCase().replace(/\s+/g, " ") !== r.sector.n.toLowerCase());
-  return lec;
+  return out;
 }
+const audiosSinTexto = (r) => { const con = new Set(fuentes(r).map((f) => f.id)); return r.original.archivos.filter((a) => a.tipo === "audio" && !con.has(a.sha256)).length; };
+const baseTexto = (r) => fuentes(r).map((f) => f.texto.trim()).join(" · ");
+const firma = (fs) => fs.map((f) => f.sha256).join("+");
 async function generarLectura(id) {
-  const r = await getReg(id);
-  if (!baseTexto(r).trim()) return r; // solo audio sin texto: no se inventa borrador
-  const lec = { ...validar(r, reglas(r)), motor: "reglas-v1 (en el teléfono)", base: { sha256_texto: r.original.sha256_texto, transcripcion: r.transcripciones.length ? r.transcripciones[r.transcripciones.length - 1].sha256 : null }, creado: new Date().toISOString() };
-  return agregarCapa(id, "lecturas", lec);
+  const r = await getReg(id); const fs = fuentes(r);
+  if (!fs.length) return r; // solo audio sin texto: no se inventa borrador
+  const lec = FPReglas.validar(fs, FPReglas.leer(fs, r.sector.n));
+  const sin = audiosSinTexto(r); if (sin) lec.dudas_generales.push(`${sin} audio(s) sin transcribir: su contenido no está en este borrador.`);
+  return agregarCapa(id, "lecturas", { ...lec, motor: "reglas-v2 tomate (en el teléfono)", base: { firma: firma(fs), fuentes: fs.map((f) => ({ id: f.id, sha256: f.sha256, etiqueta: f.etiqueta })) }, creado: new Date().toISOString() });
 }
 
 /* ================= lista ================= */
 function estado(r) {
   if (r.revisiones.length) return ["Revisado por el asesor", "st2"];
-  if (r.lecturas.length) return ["Borrador para revisar", "st1"];
-  if (!baseTexto(r).trim()) return ["Falta transcribir el audio", "st0"];
+  const sin = audiosSinTexto(r);
+  if (r.lecturas.length) return [sin ? `Borrador parcial · ${sin} audio(s) sin transcribir` : "Borrador para revisar", "st1"];
+  if (sin) return [`Falta transcribir ${sin} audio(s)`, "st0"];
   return ["Guardado", "st0"];
 }
 const respaldado = (r) => (r.sync?.paquete?.rev || 0) >= r.rev || (r.sync?.servidor?.rev || 0) >= r.rev;
@@ -360,52 +355,58 @@ $("verificar").onclick = async () => {
 /* ================= ficha: original arriba, capas debajo ================= */
 async function openReg(id) {
   const r = await getReg(id); if (!r) return;
-  const urls = []; let att = "";
+  const urls = []; let fotos = "", audios = "";
+  const auds = r.original.archivos.filter((a) => a.tipo === "audio");
   for (const a of r.original.archivos) {
-    const b = await getOrig(a.sha256); if (!b) { att += `<div class="err">Falta el archivo ${a.sha256.slice(0, 10)}…</div>`; continue; }
+    const b = await getOrig(a.sha256); if (!b) { fotos += `<div class="err">Falta el archivo ${a.sha256.slice(0, 10)}…</div>`; continue; }
     const u = URL.createObjectURL(b.blob); urls.push(u);
-    att += a.tipo === "foto" ? `<figure><img src="${u}" alt="Foto original"><figcaption class="mono">${a.sha256.slice(0, 10)}… ${fmtB(a.bytes)}</figcaption></figure>`
-      : `<figure class="aud"><audio controls src="${u}"></audio><figcaption class="mono">audio ${a.duracion_s ? mmss(a.duracion_s) + " · " : ""}${a.sha256.slice(0, 10)}… ${fmtB(a.bytes)}</figcaption></figure>`;
+    if (a.tipo === "foto") { fotos += `<figure><img src="${u}" alt="Foto original"><figcaption class="mono">${a.sha256.slice(0, 10)}… ${fmtB(a.bytes)}</figcaption></figure>`; continue; }
+    const n = auds.indexOf(a) + 1; const ts = r.transcripciones.filter((t) => t.audio_sha256 === a.sha256 || (!t.audio_sha256 && n === 1)); const ult = ts[ts.length - 1];
+    audios += `<div class="item"><b>Audio ${n}${auds.length > 1 ? " de " + auds.length : ""}</b><audio controls src="${u}"></audio>
+      <div class="mono">${a.duracion_s ? mmss(a.duracion_s) + " · " : ""}${a.sha256.slice(0, 10)}… ${fmtB(a.bytes)}</div>
+      ${ts.map((t) => `<div class="capa"><span class="note">${esc(t.motor)}:</span><br>${esc(t.texto)}</div>`).join("") || '<div class="warn">Sin transcribir: no entra al borrador.</div>'}
+      <details class="more"${ult ? "" : " open"}><summary>${ult ? "Corregir transcripción" : "Escribir lo que dice el audio"}</summary><textarea data-transc="${a.sha256}">${esc(ult ? ult.texto : "")}</textarea><button class="b" data-gtransc="${a.sha256}">Guardar como capa nueva</button></details></div>`;
   }
   const lec = r.lecturas.length ? r.lecturas[r.lecturas.length - 1] : null;
   const cur = r.revisiones.length ? r.revisiones[r.revisiones.length - 1] : lec;
   const items = cur ? cur.items : []; const sectores = PREDIOS.find((p) => p.id === r.predio.id).sectores;
-  const tieneAudio = r.original.archivos.some((a) => a.tipo === "audio");
+  const cap = r.captura || {}; const vivo = (cap.texto_en_vivo || []).map((v) => v.estado === "ok" ? "ok" : v.estado === "apagado" ? "apagado" : srTexto(v.error));
+  const dudasG = lec ? (lec.dudas_generales || (lec.sector_distinto ? [`El dictado menciona ${lec.sector_mencionado}, pero se guardó en ${r.sector.n}.`] : [])) : [];
   $("dlgIn").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h2>${esc(r.sector.n)} · ${esc(r.predio.nombre)}</h2><button class="b" id="cerrar">Cerrar</button></div>
-    <div class="note">${fecha(r.creado)} · ${estado(r)[0]}${r.ubicacion ? ` · GPS ${r.ubicacion.lat}, ${r.ubicacion.lon} (±${r.ubicacion.precision_m} m)` : ""}</div>
+    <div class="note">${fecha(r.creado)} · ${estado(r)[0]} · ${r.ubicacion ? `GPS ${r.ubicacion.lat}, ${r.ubicacion.lon} (±${r.ubicacion.precision_m} m)` : "sin GPS" + (cap.gps ? ": " + esc(cap.gps) : "")}${vivo.length ? " · texto en vivo: " + esc([...new Set(vivo)].join("; ")) : ""}</div>
     <h3 style="margin:0">Original (no se modifica)</h3>
-    ${r.original.texto.trim() ? `<div class="orig">${esc(r.original.texto)}</div>` : ""}
-    <div class="att">${att}</div>
+    ${r.original.texto.trim() ? `<div class="note">Nota escrita</div><div class="orig">${esc(r.original.texto)}</div>` : ""}
+    ${fotos ? `<div class="att">${fotos}</div>` : ""}
+    ${audios}
     <div class="mono">huella nota ${r.original.sha256_texto.slice(0, 16)}… · ${r.original.archivos.length} archivo(s)</div>
-    ${r.transcripciones.map((t, i) => `<div class="note">Transcripción ${i + 1} · ${esc(t.motor)}</div><div class="capa">${esc(t.texto)}</div>`).join("")}
-    ${tieneAudio ? `<details class="more"${baseTexto(r).trim() ? "" : " open"}><summary>${r.transcripciones.length ? "Corregir transcripción del audio" : "Transcribir el audio"}</summary><textarea id="transc">${esc(r.transcripciones.length ? r.transcripciones[r.transcripciones.length - 1].texto : "")}</textarea><button class="b" id="gTransc">Guardar transcripción como capa nueva</button></details>` : ""}
     ${lec ? `<h3 style="margin:0">Borrador (${r.revisiones.length ? "revisión " + r.revisiones.length + " del asesor" : "lectura " + esc(lec.motor)})</h3>
-    ${lec.sector_distinto ? `<div class="warn">El dictado menciona ${esc(lec.sector_mencionado)}, pero se guardó en ${esc(r.sector.n)}. Confirma el sector.</div>` : ""}
+    ${dudasG.map((d) => `<div class="warn">${esc(d)}</div>`).join("")}
     <label for="secConf">Sector confirmado</label><select id="secConf">${sectores.map((s) => `<option ${s.n === (cur.sector_confirmado || r.sector.n) ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select>
     <p class="note">${esc(lec.resumen || "")}</p>
     <div id="items" style="display:flex;flex-direction:column;gap:8px">${items.map((it, i) => itemHTML(it, i)).join("")}</div>
-    <div class="row"><button class="b" id="addIt">Agregar ítem</button><button class="b p" id="gRev">Guardar revisión</button></div>` : `<p class="note">Sin texto todavía: escucha el audio y escribe la transcripción para generar el borrador.</p>`}
+    <div class="row"><button class="b" id="addIt">Agregar ítem</button><button class="b p" id="gRev">Guardar revisión</button></div>` : `<p class="note">Sin texto todavía: escucha el audio y escribe lo que dice, o transcríbelo con Whisper en el PC desde el paquete de respaldo.</p>`}
     <div id="dmsg" class="note" role="status"></div>`;
   const dlg = $("dlg"); dlg.showModal();
   const close = () => { dlg.close(); urls.forEach(URL.revokeObjectURL); };
   $("cerrar").onclick = close;
-  if ($("gTransc")) $("gTransc").onclick = async () => {
-    const t = $("transc").value.trim(); if (!t) return;
-    const audio = r.original.archivos.find((a) => a.tipo === "audio");
-    await agregarCapa(r.id, "transcripciones", { texto: t, sha256: await shaTxt(t), motor: "transcripción manual del asesor", audio_sha256: audio?.sha256 || null, creado: new Date().toISOString() });
+  $("dlgIn").querySelectorAll("[data-gtransc]").forEach((b) => b.onclick = async () => {
+    const h = b.dataset.gtransc; const t = $("dlgIn").querySelector(`[data-transc="${h}"]`).value.trim(); if (!t) return;
+    await agregarCapa(r.id, "transcripciones", { texto: t, sha256: await shaTxt(t), motor: "transcripción manual del asesor", audio_sha256: h, creado: new Date().toISOString() });
     await generarLectura(r.id); close(); render(); openReg(r.id);
-  };
+  });
   if ($("addIt")) $("addIt").onclick = () => { const d = document.createElement("div"); d.innerHTML = itemHTML({ categoria: "observación", texto: "", frase_origen: "", duda: false }, $("items").children.length); $("items").appendChild(d.firstElementChild); };
   if ($("gRev")) $("gRev").onclick = async () => {
-    const its = [...$("items").querySelectorAll(".item")].filter((el) => !el.querySelector("[data-f=borrar]").checked)
-      .map((el) => ({ categoria: el.querySelector("[data-f=categoria]").value, texto: el.querySelector("[data-f=texto]").value, labor: el.querySelector("[data-f=labor]").value || null, frase_origen: el.dataset.frase || "" }));
+    const its = [...$("items").querySelectorAll(".item[data-frase]")].filter((el) => !el.querySelector("[data-f=borrar]").checked)
+      .map((el) => ({ categoria: el.querySelector("[data-f=categoria]").value, texto: el.querySelector("[data-f=texto]").value, labor: el.querySelector("[data-f=labor]").value || null, frase_origen: el.dataset.frase || "", fuente: el.dataset.fuente || null, temas: JSON.parse(el.dataset.temas || "[]") }));
     const nr = await agregarCapa(r.id, "revisiones", { creado: new Date().toISOString(), sector_confirmado: $("secConf").value, items: its, autor: "asesor (este teléfono)" });
     $("dmsg").innerHTML = `<span class="ok">Revisión ${nr.revisiones.length} guardada. El original y la lectura automática se conservan.</span>`; render();
   };
 }
 function itemHTML(it, i) {
-  return `<div class="item${it.duda ? " duda" : ""}" data-frase="${esc(it.frase_origen)}">
+  return `<div class="item${it.duda ? " duda" : ""}" data-frase="${esc(it.frase_origen)}" data-fuente="${esc(it.fuente || "")}" data-temas="${esc(JSON.stringify(it.temas || []))}">
     ${it.duda ? `<div class="warn">Duda: ${esc(it.motivo_duda || "revisar")}</div>` : ""}
+    ${(it.alertas || []).map((a) => `<div class="warn">Alerta: ${esc(a)}</div>`).join("")}
+    ${(it.temas || []).length || it.fuente_etiqueta ? `<div class="labor">${esc((it.temas || []).join(" · "))}${it.fuente_etiqueta ? ` <span class="note">(${esc(it.fuente_etiqueta)})</span>` : ""}</div>` : ""}
     <select data-f="categoria" aria-label="Categoría ${i + 1}">${CATS.map((c) => `<option ${c === it.categoria ? "selected" : ""}>${c}</option>`).join("")}</select>
     <input type="text" data-f="texto" aria-label="Texto ${i + 1}" value="${esc(it.texto)}">
     <select data-f="labor" aria-label="Labor ${i + 1}"><option value="">(sin labor)</option>${LABORES.map(([l]) => `<option ${l === it.labor ? "selected" : ""}>${l}</option>`).join("")}</select>
@@ -429,12 +430,26 @@ async function crearPaquete() {
   }
   const manifiesto = { formato: "fitopulso-paquete-v1", app: "FitoPulso Captura " + VERSION, creado: new Date().toISOString(), dispositivo, registros: regs.map((r) => ({ id: r.id, rev: r.rev })), originales: [...vistos], datos: "sintéticos (demostración PFM-1)" };
   files.unshift({ name: "manifiesto.json", data: enc.encode(JSON.stringify(manifiesto, null, 1)) });
+  files.push({ name: "diagnostico.txt", data: enc.encode(await textoDiagnostico()) });
   let sums = ""; for (const f of files) sums += (await sha(f.data)) + "  " + f.name + "\n";
   files.push({ name: "SHA256SUMS", data: enc.encode(sums) });
   files.push({ name: "LEEME.txt", data: enc.encode("Paquete de respaldo de FitoPulso Captura (datos sintéticos).\nVerificar en Linux/Mac: sha256sum -c SHA256SUMS\nVerificar en Windows (PowerShell): Get-FileHash -Algorithm SHA256 <archivo>\nCada original se llama como su huella SHA-256.\nPara recuperar: abrir la app → Respaldo y recuperación → Recuperar desde paquete.\n") });
   const zip = FPZip.crearZip(files);
   const nombre = `fitopulso-respaldo-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.zip`;
   return { zip, nombre, regs, nOrig: vistos.size };
+}
+/* Estado del teléfono que acompaña a cada paquete (el diagnóstico completo, si se ejecutó, más el estado actual). */
+async function textoDiagnostico() {
+  const d = await getAj("diagnostico", null); let per = "?", est = {};
+  try { per = navigator.storage.persisted ? await navigator.storage.persisted() : "?"; est = await navigator.storage.estimate(); } catch (e) {}
+  const l = [`FitoPulso Captura ${VERSION} · estado al crear el paquete ${new Date().toISOString()}`,
+    `Navegador: ${navigator.userAgent}`,
+    `Abierta como app instalada: ${matchMedia("(display-mode: standalone)").matches ? "sí" : "no (pestaña de Chrome)"}`,
+    `Service worker activo: ${navigator.serviceWorker?.controller ? "sí" : "no"} · Conexión: ${enLinea ? "sí" : "no"}`,
+    `Almacenamiento persistente: ${per} · usado ${fmtB(est.usage || 0)} de ${fmtB(est.quota || 0)}`,
+    `Reconocimiento de voz: ${SR ? "existe" : "no existe"} · Opción texto en vivo: ${$("optVivo").checked ? "encendida" : "apagada"} · Opción GPS: ${$("optGps").checked ? "encendida" : "apagada"}`, ""];
+  l.push(d ? `Último diagnóstico completo (${d.fecha}):\n${d.texto}` : "Diagnóstico completo: no se ha ejecutado en este teléfono (Diagnóstico → Probar micrófono, cámara y almacenamiento).");
+  return l.join("\n") + "\n";
 }
 async function exportar() {
   $("respMsg").textContent = "Creando paquete…";
@@ -491,8 +506,8 @@ function fusionar(ex, r) {
 async function lecturasPendientes() {
   let n = 0;
   for (const r of await allRegs()) {
-    const t = r.transcripciones[r.transcripciones.length - 1], l = r.lecturas[r.lecturas.length - 1];
-    if (t && (!l || l.base?.transcripcion !== t.sha256)) { await generarLectura(r.id); n++; }
+    const fs = fuentes(r), l = r.lecturas[r.lecturas.length - 1];
+    if (fs.length && (!l || l.base?.firma !== firma(fs))) { await generarLectura(r.id); n++; }
   }
   return n;
 }
@@ -561,7 +576,7 @@ $("srvBajar").onclick = async () => { const u = await getAj("servidor", ""); if 
 $("autoprueba").onclick = async () => {
   const out = []; const log = (ok, t) => { out.push((ok === null ? "· " : ok ? "✓ " : "✗ ") + t); $("verRes").textContent = out.join("\n"); };
   $("verRes").textContent = "Ejecutando…";
-  log(null, "Versión " + VERSION + " · " + navigator.userAgent.replace(/\s*\(KHTML.*?\)/, ""));
+  log(null, "Versión " + VERSION + " · navegador " + NAV + " · " + navigator.userAgent.replace(/\s*\(KHTML.*?\)/, ""));
   log(matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches, "Abierta como app instalada (pantalla propia)");
   const ctl = !!navigator.serviceWorker?.controller; log(ctl, "Funciona sin conexión (service worker activo)");
   try { const keys = await caches.keys(); const c = await caches.open(keys.find((k) => k.startsWith("fitopulso-captura")) || "x"); const n = (await c.keys()).length; log(n >= 8, `Archivos de la app guardados para uso sin señal: ${n}`); } catch (e) { log(false, "Caché: " + e.message); }
@@ -577,11 +592,28 @@ $("autoprueba").onclick = async () => {
   try {
     const s = await navigator.mediaDevices.getUserMedia({ audio: true }); const mime = mimeAudio();
     const rec = new MediaRecorder(s, mime ? { mimeType: mime } : undefined); const ch = []; rec.ondataavailable = (e) => e.data.size && ch.push(e.data);
-    rec.start(); await new Promise((r) => setTimeout(r, 2000)); await new Promise((r) => { rec.onstop = r; rec.stop(); }); s.getTracks().forEach((t) => t.stop());
+    $("verRes").textContent = out.join("\n") + "\n🎙 HABLA AHORA durante 3 segundos…";
+    rec.start(); await new Promise((r) => setTimeout(r, 3000)); await new Promise((r) => { rec.onstop = r; rec.stop(); }); s.getTracks().forEach((t) => t.stop());
     const blob = new Blob(ch, { type: rec.mimeType }); const info = await analizarAudio(blob);
-    log(blob.size > 0 && !!info.duracion_s, `Micrófono: grabó ${fmtB(blob.size)}, ${info.duracion_s ?? "?"} s, nivel máximo ${info.pico ?? "?"}${info.silencio ? " (silencio: ¿micrófono ocupado?)" : ""}`);
+    log(blob.size > 0 && !!info.duracion_s && !info.silencio, `Micrófono: grabó ${fmtB(blob.size)}, ${info.duracion_s ?? "?"} s, nivel máximo ${info.pico ?? "?"}${info.silencio ? " · no se oyó voz: repite hablando durante la prueba; si sigue en silencio, otra app (grabadora, llamada, asistente) tiene el micrófono" : ""}`);
   } catch (e) { log(false, "Micrófono: " + (e.name || "") + " " + e.message); }
-  log(!!SR, "Reconocimiento de voz del navegador " + (SR ? "disponible (requiere probar dictando)" : "no disponible: el texto en vivo no funcionará, el audio sí"));
+  if (!SR) log(false, "Reconocimiento de voz: no existe en este navegador (el texto en vivo no funcionará; el audio sí)");
+  else {
+    // se arranca 4 s sin grabar: «no-speech» o un resultado significan que el servicio responde
+    const res = await new Promise((ok) => {
+      let fin = false; const done = (v) => { if (!fin) { fin = true; try { s.abort(); } catch (e) {} ok(v); } };
+      const s = new SR(); s.lang = "es-CL"; s.interimResults = true;
+      let oye = false; s.onaudiostart = () => { oye = true; };
+      s.onresult = () => done("ok"); s.onerror = (e) => done(e.error); s.onend = () => done(oye ? "escuchó sin voz" : "terminó sin escuchar");
+      try { s.start(); } catch (e) { done(e.message); } setTimeout(() => done(oye ? "escuchó sin voz" : "sin respuesta en 5 s"), 5000);
+    });
+    const bien = res === "ok" || res === "no-speech" || res === "escuchó sin voz";
+    log(bien, "Reconocimiento de voz (texto en vivo): " + (NAV === "edge" ? "[Edge] " : "") + (bien ? "responde" : (res === "sin respuesta en 5 s" || res === "terminó sin escuchar" ? "el navegador no lo activa (" + res + "); usa Chrome o transcribe después" : srTexto(res)) + " [" + res + "]"));
+  }
+  if (navigator.geolocation) {
+    const g = await new Promise((ok) => navigator.geolocation.getCurrentPosition((p) => ok(`posición ±${Math.round(p.coords.accuracy)} m`), (e) => ok(e.code === 1 ? "✗permiso denegado" : e.code === 2 ? "✗sin posición (¿ubicación apagada?)" : "✗sin posición en 15 s (normal sin datos móviles: el GPS tarda en la primera posición)"), { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 }));
+    log(!g.startsWith("✗"), "GPS: " + g.replace("✗", ""));
+  } else log(false, "GPS: no disponible");
   try {
     const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } }); const tr = s.getVideoTracks()[0]; const st = tr.getSettings();
     let foto = ""; try { if (window.ImageCapture) { const b = await new ImageCapture(tr).takePhoto(); foto = `, foto ${fmtB(b.size)}`; } } catch (e) { foto = ", takePhoto no disponible (se usa captura de video)"; }
@@ -590,6 +622,8 @@ $("autoprueba").onclick = async () => {
   log(!!(navigator.canShare && navigator.canShare({ files: [new File(["x"], "x.zip", { type: "application/zip" })] })), "Compartir el paquete de respaldo a otras apps");
   const v = await verificarLocal(); log(!v.bad.length, `Huellas locales: ${v.ok}/${v.n} archivos, ${v.textos} textos`);
   await storageInfo(); log(null, $("almac").textContent);
+  log(null, "Fecha " + new Date().toISOString());
+  await setAj("diagnostico", { texto: out.join("\n"), fecha: new Date().toISOString() }); // viaja en el próximo paquete de respaldo
 };
 $("copiarDiag").onclick = async () => { try { await navigator.clipboard.writeText($("verRes").textContent); $("copiarDiag").textContent = "Copiado"; } catch (e) { $("copiarDiag").textContent = "No se pudo copiar"; } };
 $("borrarTodo").onclick = () => {
@@ -600,10 +634,41 @@ $("borrarTodo").onclick = () => {
 
 /* ================= instalación y actualizaciones ================= */
 let instalarEv = null;
-addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); instalarEv = e; $("instalar").hidden = false; });
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); instalarEv = e; $("instalar").hidden = false; avisoProteccion(); });
 $("instalar").onclick = async () => { if (!instalarEv) return; instalarEv.prompt(); await instalarEv.userChoice; instalarEv = null; $("instalar").hidden = true; };
 addEventListener("appinstalled", () => { $("instalar").hidden = true; try { navigator.storage.persist(); } catch (e) {} });
 function aviso(html) { $("banner").innerHTML = html; $("banner").hidden = false; }
+/* Sin app instalada Chrome puede no conceder almacenamiento persistente: si el teléfono se llena, podría borrar los datos.
+   Se avisa hasta que la protección esté concedida. */
+const NAV = /EdgA\//.test(navigator.userAgent) ? "edge" : /SamsungBrowser/.test(navigator.userAgent) ? "samsung" : /HuaweiBrowser/.test(navigator.userAgent) ? "huawei" : /Chrome\//.test(navigator.userAgent) ? "chrome" : "otro";
+const PASOS_INSTALAR = {
+  edge: "En Edge toca el menú <b>···</b> (abajo al centro) y elige <b>Agregar al teléfono</b> o <b>Instalar app</b>. Si no aparece, usa <b>Agregar a la pantalla de inicio</b>.",
+  chrome: "En Chrome toca el menú <b>⋮</b> y elige <b>Instalar aplicación</b> o <b>Agregar a pantalla principal</b>.",
+  samsung: "En Samsung Internet toca el menú <b>≡</b> y elige <b>Agregar página a → Pantalla de inicio</b>.",
+  huawei: "En el navegador de Huawei toca el menú y elige <b>Agregar a pantalla de inicio</b>.",
+  otro: "En el menú del navegador busca <b>Instalar app</b> o <b>Agregar a la pantalla de inicio</b>." };
+/* Sin protección del almacenamiento el navegador podría borrar los datos si el teléfono se llena: se avisa hasta conseguirla.
+   Si ya está protegido pero la app no está instalada, solo se sugiere instalarla. */
+async function avisoProteccion() {
+  let per = false; try { per = await navigator.storage.persisted(); } catch (e) {}
+  const inst = matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches;
+  const box = $("proteger"); if (per && inst) { box.hidden = true; return; }
+  box.hidden = false;
+  const huawei = /huawei|honor|; (ELE|VOG|LYA|ANE|MAR)-/i.test(navigator.userAgent) || NAV !== "otro";
+  const pasos = `<li>${PASOS_INSTALAR[NAV]}${instalarEv ? "" : " En Huawei, si el ícono no aparece, ve a Ajustes → Aplicaciones → " + (NAV === "edge" ? "Edge" : "el navegador") + " → Permisos y activa <b>Accesos directos en pantalla de inicio</b> (o <b>Crear accesos directos</b>) y vuelve a intentarlo."}</li><li>Abre la app desde el ícono nuevo.</li>`;
+  if (per) {
+    box.innerHTML = `<b>Los originales están protegidos en este teléfono.</b> Para usarla como app (pantalla completa, ícono propio):<ol>${pasos}</ol>${instalarEv ? '<div class="row"><button class="b p" id="instalar2">Instalar app</button><button class="b" id="ocultarAviso">Ahora no</button></div>' : '<div class="row"><button class="b" id="ocultarAviso">Ahora no</button></div>'}`;
+  } else {
+    box.innerHTML = `<b>Protege los originales de este teléfono.</b> ${inst ? "La app está instalada, pero el navegador todavía no concede almacenamiento protegido." : "Estás usando la app dentro del navegador: podría borrar sus datos si el teléfono se queda sin espacio."}
+    <ol>${inst ? "" : pasos}<li>Toca <b>Proteger ahora</b>.</li></ol>
+    <div class="row">${instalarEv ? '<button class="b p" id="instalar2">Instalar app</button>' : ""}<button class="b" id="proteger2">Proteger ahora</button></div>
+    <p class="note" id="protMsg">Mientras tanto, respalda seguido: el paquete .zip es la copia segura.</p>`;
+    $("proteger2").onclick = async () => { let ok = false; try { ok = await navigator.storage.persist(); } catch (e) {} $("protMsg").innerHTML = ok ? '<span class="ok">Protección concedida.</span>' : "El navegador no la concedió todavía. Suele concederla cuando la app está instalada y se usa a menudo. Sigue respaldando."; if (ok) setTimeout(avisoProteccion, 1500); storageInfo(); };
+  }
+  if ($("instalar2")) $("instalar2").onclick = () => $("instalar").click();
+  if ($("ocultarAviso")) $("ocultarAviso").onclick = () => { box.hidden = true; try { sessionStorage.setItem("fp-aviso", "1"); } catch (e) {} };
+  try { if (per && sessionStorage.getItem("fp-aviso")) box.hidden = true; } catch (e) {}
+}
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").then((reg) => {
     const ofrecer = (w) => { aviso(`Hay una versión nueva de la app. <button class="b" id="actualizar">Actualizar</button>`); $("actualizar").onclick = () => w.postMessage("activar"); };
@@ -621,7 +686,7 @@ openDB().then(async (d) => {
   idb = d;
   dispositivo = await getAj("dispositivo", null); if (!dispositivo) { dispositivo = "tel-" + uid().slice(0, 8); await setAj("dispositivo", dispositivo); }
   $("srvUrl").value = await getAj("servidor", "");
-  render(); net().then(autoSync);
+  render(); net().then(autoSync); avisoProteccion(); iniciarGps();
   try { navigator.storage?.persist?.(); } catch (e) {}
 }).catch((e) => { $("fatal").hidden = false; $("fatal").textContent = "Este navegador no permite guardar datos aquí (" + (e?.message || e) + "). No uses esta vista para capturar."; $("guardar").disabled = true; });
 window.__fp = { allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION };

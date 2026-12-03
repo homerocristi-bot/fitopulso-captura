@@ -16,4 +16,5 @@ por predio y sector, con borrador estructurado para revisar. **Solo datos sinté
 ```
 python3 -m http.server 8080          # servir la app
 node pruebas/e2e.cjs                 # prueba de extremo a extremo (Playwright + Chromium, micrófono y cámara simulados)
+node pruebas/casos-reales.cjs        # reglas de tomate con los dictados reales transcritos (sin audio ni foto)
 ```

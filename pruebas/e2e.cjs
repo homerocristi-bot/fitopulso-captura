@@ -66,6 +66,8 @@ function jpeg(file, color) { execFileSync("python3", ["-c", `from PIL import Ima
     check(offDet.red === "bloqueada" && !!(await page.$("#guardar")), "Sin red, la app abre desde lo guardado en el teléfono", JSON.stringify(offDet));
     check(offDet.net === "Sin conexión", "Indicador «Sin conexión»", JSON.stringify(offDet));
 
+    check(!(await page.isHidden("#proteger")) && /Protege los originales/.test(await page.textContent("#proteger")), "Aviso visible: sin almacenamiento protegido, con pasos para instalar");
+
     // ---------- registro 1: dictado con audio + nota + foto del sistema + foto de cámara en app ----------
     await page.click('[data-s="s2"]');
     check(await page.getAttribute('[data-s="s2"]', "aria-pressed") === "true", "Sector 2 seleccionado");
@@ -127,8 +129,8 @@ function jpeg(file, color) { execFileSync("python3", ["-c", `from PIL import Ima
     // ---------- transcripción manual del audio y revisión ----------
     regs = await page.evaluate(() => window.__fp.allRegs());
     const id2 = regs.find((r) => !r.original.texto).id;
-    await page.click(`[data-open="${id2}"]`); await page.fill("#transc", "Sector 1 con riego desparejo, hay que revisar goteros. Calibre 22 mm.");
-    await page.click("#gTransc"); await page.waitForSelector("#gRev");
+    await page.click(`[data-open="${id2}"]`); await page.fill("[data-transc]", "Sector 1 con riego desparejo, hay que revisar goteros. Calibre 22 mm.");
+    await page.click("[data-gtransc]"); await page.waitForSelector("#gRev");
     let x2 = (await page.evaluate(() => window.__fp.allRegs())).find((r) => r.id === id2);
     check(x2.transcripciones.length === 1 && x2.lecturas.length === 1 && x2.original.archivos[0].sha256 === regs.find((r) => r.id === id2).original.archivos[0].sha256, "Audio + transcripción manual → borrador; audio original intacto");
     await page.fill("[data-f=texto] >> nth=0", "Riego desparejo en sector 1 (corregido por el asesor)");
@@ -146,6 +148,8 @@ function jpeg(file, color) { execFileSync("python3", ["-c", `from PIL import Ima
     execFileSync("python3", ["-c", `import zipfile;zipfile.ZipFile('${zipPath}').extractall('${unz}')`]);
     let sumOk = true; try { execFileSync("sha256sum", ["-c", "--quiet", "SHA256SUMS"], { cwd: unz }); } catch (e) { sumOk = false; }
     check(sumOk, "sha256sum -c SHA256SUMS pasa sobre el paquete extraído con herramientas estándar");
+    const diagTxt = fs.existsSync(path.join(unz, "diagnostico.txt")) ? fs.readFileSync(path.join(unz, "diagnostico.txt"), "utf8") : "";
+    check(/FitoPulso Captura/.test(diagTxt) && /Almacenamiento persistente/.test(diagTxt), "El paquete incluye diagnostico.txt del teléfono (cubierto por SHA256SUMS)");
     const origs = fs.readdirSync(path.join(unz, "originales"));
     check(origs.length === 4 && origs.every((f) => sha(fs.readFileSync(path.join(unz, "originales", f))) === f.split(".")[0]), "Cada original del paquete se llama como su huella y coincide", origs.map((f) => f.split(".")[1]).join(","));
     check(/sin respaldo/.test(await page.textContent("#lista")) === false, "Todos los registros quedan marcados como respaldados");
@@ -194,14 +198,32 @@ dst.close()`]);
     check(/Recuperación verificada/.test(tm) && rr1.transcripciones.some((t) => t.motor === "prueba") && rr1.lecturas.length === 2, "Paquete transcrito se importa: transcripción como capa y borrador nuevo", tm.trim().slice(0, 100));
     check(x2.revisiones.length === 1 && x2.transcripciones.length === 1, "La fusión conserva la revisión y transcripción previas del asesor");
 
+    // ---------- casos reales de la prueba en el teléfono (NG-PFM-5): textos reales, audio sintético ----------
+    const fix = path.join(TMP, "casos-reales.zip");
+    execFileSync("python3", [path.join(ROOT, "pruebas/fixtures/crear_paquete_casos_reales.py"), fix]);
+    await page.setInputFiles("#fImport", fix);
+    await page.waitForFunction(() => /Recuperación verificada|No se pudo|rechazado/.test(document.getElementById("respMsg").textContent) && /borrador/.test(document.getElementById("respMsg").textContent), null, { timeout: 10000 }).catch(() => {});
+    const todos = await page.evaluate(() => window.__fp.allRegs());
+    const c4 = todos.find((r) => r.id === "caso-s4"), c1 = todos.find((r) => r.id === "caso-s1");
+    const l4 = c4 && c4.lecturas[c4.lecturas.length - 1], l1 = c1 && c1.lecturas[c1.lecturas.length - 1];
+    check(l4 && new Set(l4.items.map((i) => i.fuente)).size === 5, "Caso real sector 4: el borrador combina los 5 audios", l4 && l4.items.length + " ítems");
+    const t4 = l4 ? l4.items.flatMap((i) => i.temas) : [];
+    check(["polilla del tomate (Tuta absoluta) en ápices", "maleza", "racimos simples", "aborto floral", "injerto franqueado (raíces sobre el injerto)", "racimos ocultos en el follaje"].every((t) => t4.includes(t)), "Caso real sector 4: Tuta en ápices, maleza, racimos simples, aborto floral, injerto franqueado, racimos ocultos");
+    check(l1 && l1.discrepancia_nota_audio && l1.items.some((i) => i.temas.includes("polinización (abejorros)") && i.alertas.length), "Caso real sector 1: polinización deficiente y duda por nota distinta del audio");
+    await page.click('[data-open="caso-s4"]'); await sleep(300);
+    const fichaTxt = await page.textContent("#dlgIn");
+    check((fichaTxt.match(/Audio \d de 5/g) || []).length === 5 && /Tuta absoluta/.test(fichaTxt) && /Alerta/.test(fichaTxt), "La ficha muestra los 5 audios con su transcripción, temas y alertas");
+    await page.screenshot({ path: path.join(TMP, "ficha-caso-real.png"), fullPage: false });
+    await page.click("#cerrar");
+
     // ---------- con conexión: servidor de sincronización ----------
     await ctx.setOffline(false); await sleep(300);
     await page.click("#srvBox summary"); await page.fill("#srvUrl", SRV); await page.click("#srvGuardar");
     await page.waitForFunction(() => /Sincronizado|No se pudo/.test(document.getElementById("srvMsg").textContent), null, { timeout: 15000 });
     const sm = await page.textContent("#srvMsg");
-    check(/Sincronizado · 3 registro/.test(sm) && /4 original/.test(sm), "Sincronización: 3 registros y 4 originales subidos", sm.trim());
+    check(/Sincronizado · 5 registro/.test(sm) && /10 original/.test(sm), "Sincronización: 5 registros y 10 originales subidos", sm.trim());
     const so = fs.readdirSync(path.join(datosSrv, "originales"));
-    check(so.length === 4 && so.every((h) => sha(fs.readFileSync(path.join(datosSrv, "originales", h))) === h), "En el servidor cada original tiene su huella exacta");
+    check(so.length === 10 && so.every((h) => sha(fs.readFileSync(path.join(datosSrv, "originales", h))) === h), "En el servidor cada original tiene su huella exacta");
     await page.evaluate(() => (document.getElementById("srvMsg").textContent = ""));
     await page.click("#srvSync"); await page.waitForFunction(() => /Sincronizado/.test(document.getElementById("srvMsg").textContent));
     check(/0 registro/.test(await page.textContent("#srvMsg")), "Re-sincronizar no duplica (idempotente)", (await page.textContent("#srvMsg")).trim());
@@ -211,18 +233,18 @@ dst.close()`]);
     await page.fill("#texto", "Sector 1 sin señal: trips en brotes."); await page.click("#guardar");
     await page.waitForFunction(() => /Guardado y verificado/.test(document.getElementById("msg").textContent));
     await ctx.setOffline(false);
-    let auto = false; for (let i = 0; i < 30 && !auto; i++) { await sleep(300); auto = fs.readdirSync(path.join(datosSrv, "registros")).length === 4; }
+    let auto = false; for (let i = 0; i < 30 && !auto; i++) { await sleep(300); auto = fs.readdirSync(path.join(datosSrv, "registros")).length === 6; }
     check(auto, "Al volver la señal se sincroniza solo el registro hecho sin conexión");
 
     // pérdida total del teléfono → recuperar del servidor
     await page.click("#borrarTodo"); await page.fill("#confBorrar", "BORRAR"); await page.click("#okBorrar");
     await page.waitForFunction(async () => (await window.__fp.allRegs()).length === 0);
     await page.click("#srvBajar"); await page.waitForFunction(() => /Recuperado del servidor|huella/.test(document.getElementById("srvMsg").textContent));
-    check(/4 registro/.test(await page.textContent("#srvMsg")), "Recuperación desde el servidor: 4 registros", (await page.textContent("#srvMsg")).trim());
+    check(/6 registro/.test(await page.textContent("#srvMsg")), "Recuperación desde el servidor: 6 registros", (await page.textContent("#srvMsg")).trim());
     d = await dump(); okH = Object.entries(d).every(([h, b64]) => sha(Buffer.from(b64, "base64")) === h);
-    check(okH && Object.keys(d).length === 4, "Originales bajados del servidor idénticos");
+    check(okH && Object.keys(d).length === 10, "Originales bajados del servidor idénticos");
     const v = await page.evaluate(() => window.__fp.verificarLocal());
-    check(v.bad.length === 0 && v.ok === 4, "Verificación local tras recuperar del servidor", `${v.ok}/${v.n}`);
+    check(v.bad.length === 0 && v.ok === 10, "Verificación local tras recuperar del servidor", `${v.ok}/${v.n}`);
 
     // servidor rechaza alterar un original ya sincronizado
     const one = (await page.evaluate(() => window.__fp.allRegs()))[0]; const t = JSON.parse(JSON.stringify(one)); t.original.texto += " (alterado)"; t.rev += 10; delete t.sync;
