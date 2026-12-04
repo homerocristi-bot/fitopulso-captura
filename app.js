@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.04-2";
+const VERSION = "2026.12.04-3";
 const PREDIOS = [
   { id: "p-tilos", nombre: "Agrícola Los Tilos (sintético)", sectores: [
     { id: "s1", n: "Sector 1", d: "Invernadero · tomate larga vida · 0,5 ha" },

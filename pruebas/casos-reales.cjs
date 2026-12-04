@@ -52,7 +52,10 @@ const l2c = R.validar(S2c, R.leer(S2c, "Sector 2", "Invernadero · tomate cherry
 console.log("Sector 2 cherry:", JSON.stringify(l2c.items.map((i) => [i.categoria, i.temas.join("|"), i.labor, i.duda ? i.motivo_duda : ""])), "|", l2c.dudas_generales.join(" / "));
 check(l2c.items.some((i) => /ventanas rotas/.test(i.texto) && i.labor === "reparación de estructura del invernadero" && i.alertas.length), "«ventanas rotas» → propone reparación, con alerta");
 check(l2c.items.some((i) => /sobre maduros/.test(i.texto) && i.labor === "cosecha"), "«sobre maduros» → propone cosecha");
-check(l2c.items.some((i) => /deshoje/.test(i.texto) && i.labor === "deshoje" && i.duda && /envoltura/.test(i.motivo_duda)), "«falta envoltura y deshoje» → deshoje, con duda sobre «envoltura»");
+// «envoltura» = conducir/enrollar la planta de tomate en rafia, hilo o cordel (aclaración del director, 2026-12-04)
+check(l2c.items.some((i) => /envoltura/.test(i.texto) && /^envoltura/.test(i.labor) && i.categoria === "trabajo indicado" && !i.duda), "«falta envoltura» → labor de envoltura (conducción en rafia), sin duda");
+check(l2c.items.some((i) => i.texto === "deshoje" && i.labor === "deshoje"), "«… y deshoje» → segunda labor separada: deshoje");
+check(R.leerFrase("Hay que envolver las plantas en la rafia").labor.startsWith("envoltura"), "«envolver las plantas en la rafia» → envoltura");
 check(l2c.lugar_distinto && l2c.dudas_generales.some((d) => /invernadero 4/.test(d)), "Nombra invernadero 4 estando en el sector 2 → duda");
 const S3ok = [{ id: "x", tipo: "audio", etiqueta: "audio", texto: "Invernadero 3 con buena cuaja" }];
 check(!R.leer(S3ok, "Sector 3", "Invernadero · tomate injertado · 0,6 ha").lugar_distinto, "Invernadero 3 en el sector 3 → sin duda de lugar");

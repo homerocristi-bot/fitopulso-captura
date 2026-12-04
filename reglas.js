@@ -6,8 +6,9 @@
 
   const LABORES = [
     ["desbrote", /desbrot|\b(elimin|sac|quit|retir|cort|limpi)\w*\s+(\w+\s+){0,2}(brotes|chupones|hijuelos|axilares)/i],
+    ["envoltura (conducción de la planta en rafia, hilo o cordel)", /envolt|envolv|envuelv|enrolla|conduc\w*\s+(la\s+|las\s+)?plantas?/i],
     ["deshoje", /deshoj|\b(elimin|sac|quit|retir|cort|baj)\w*\s+(\w+\s+){0,2}hojas/i],
-    ["bajada y tutorado de plantas", /tutor|enrollar|enrolla|\bbaj\w*\s+(las\s+)?plantas|descolg/i],
+    ["bajada y tutorado de plantas", /tutor|\bbaj\w*\s+(las\s+)?plantas|descolg/i],
     ["reparación de estructura del invernadero", /\brepar\w*/i],
     ["cosecha", /cosech/i],
     ["despunte", /despunt|\bcap(ar|en|aron)\b/i],
@@ -38,8 +39,6 @@
       alerta: () => "daño en la estructura: riesgo para el cultivo (temperatura, viento, plagas)", labor: () => "reparación de estructura del invernadero" },
     { t: "fruta sobremadura", re: /sobre\s*madur|sobremadur|pasad[oa]s? de madur/i, cat: "observación",
       alerta: () => "fruta sobremadura: programar cosecha", labor: () => "cosecha" },
-    { t: "envoltura (¿enrollado de plantas?)", re: /envoltura|envolver/i, cat: "observación",
-      duda: () => "«envoltura» no es una labor habitual: ¿quiso decir enrollado de plantas en el hilo (tutorado)? Confirmar la palabra" },
     { t: "limpieza de pasillos", re: /pasillos?[^.]{0,25}limpi|limpi[^.]{0,25}pasillos?/i, cat: "observación" }];
 
   const K = [["recomendación", /recomiend|sugiero|convendr[íi]a/i],
@@ -52,7 +51,8 @@
   const VACIAS = new Set("para pero como esta este estos estas están estan sobre entre desde hasta donde cuando mucho muchos muchas poco poca algunas algunos además ademas observa observan revisando revisar presencia sector todas todos tiene tienen había habia".split(" "));
 
   function frases(t) {
-    return t.split(/[.;\n]+|,\s*(?=(?:y|pero|no|hay|se|calibre|recomiendo|aborto|además)\s)/i).map((s) => s.trim()).filter((s) => s.length > 1);
+    // también se separan dos labores unidas por «y» («falta envoltura y deshoje»)
+    return t.split(/[.;\n]+|,\s*(?=(?:y|pero|no|hay|se|calibre|recomiendo|aborto|además)\s)|\s+y\s+(?=(?:el\s+|la\s+)?(?:deshoj|desbrot|envolt|envolv|cosech|repar|despunt|bajar|ralea|riego|regar))/i).map((s) => s.trim()).filter((s) => s.length > 1);
   }
   function sectorMencionado(t) {
     const num = { uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6 }; const m = t.match(/sector\s+(\d+|uno|dos|tres|cuatro|cinco|seis)/i);
