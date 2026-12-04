@@ -73,7 +73,7 @@ function jpeg(file, color) { execFileSync("python3", ["-c", `from PIL import Ima
     check(await page.getAttribute('[data-s="s2"]', "aria-pressed") === "true", "Sector 2 seleccionado");
     await page.click("#dictar"); await sleep(3500);
     check(!(await page.isHidden("#grabando")), "Grabando con el micrófono dentro de la app");
-    await page.click("#dictar"); await page.waitForSelector("#adjuntos audio");
+    await page.click("#dictar"); await page.waitForFunction(() => /listo para guardar|silencio|vacía/.test(document.getElementById("msg").textContent));
     const msg1 = await page.textContent("#msg");
     check(/Audio de 0:0[2-4] listo/.test(msg1) && !/silencio/.test(msg1), "Audio grabado con duración y sonido (no silencio)", msg1.trim());
     await page.fill("#texto", "En el sector 3 se ve polilla del tomate en hojas, no hay daño en fruta. Brix 5,2. Recomiendo monitorear con trampas la próxima semana.");
@@ -253,7 +253,49 @@ dst.close()`]);
     const bad2 = await fetch(SRV + "/originales/" + "0".repeat(64), { method: "PUT", body: "hola" });
     check(bad2.status === 422, "El servidor rechaza un archivo cuya huella no coincide", bad2.status);
 
+    // ---------- captura en curso: no se pierde sin tocar «Guardar» ----------
+    await ctx.setOffline(true);
+    const nAntes = (await page.evaluate(() => window.__fp.allRegs())).length;
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.selectOption("#predio", "p-tilos"); await page.click('[data-s="s3"]');
+    await page.click("#dictar"); await sleep(2500); await page.click("#dictar"); await page.waitForSelector("#adjuntos audio");
+    await page.setInputFiles("#fFoto", foto1);
+    await page.fill("#texto", "Captura sin guardar: polilla en ápices del sector 3");
+    for (let i = 0; i < 40; i++) { const c = await page.evaluate(async () => { await window.__fp.esperar(); return window.__fp.captura(); }); if (c && c.items.length === 2 && /sin guardar/.test(c.texto)) break; await sleep(200); }
+    const cap1 = await page.evaluate(() => window.__fp.captura());
+    check(!(await page.isHidden("#enCurso")), "Aviso «captura en curso guardada en el teléfono» visible");
+    await page.reload(); await page.waitForFunction(() => /Se recuperó una captura/.test(document.getElementById("msg").textContent), null, { timeout: 8000 }).catch(() => {});
+    check(/Se recuperó una captura/.test(await page.textContent("#msg")) && (await page.$$("#adjuntos audio")).length === 1 && (await page.$$("#adjuntos img")).length === 1 && /sin guardar/.test(await page.inputValue("#texto")), "Tras recargar sin guardar: audio, foto y nota recuperados", (await page.textContent("#msg")).trim().slice(0, 80));
+    check(await page.getAttribute('[data-s="s3"]', "aria-pressed") === "true", "Se recupera también el sector elegido");
+    const shasCap = cap1.items.map((i) => i.sha256);
+    const bytesOk = await page.evaluate(async (hs) => { for (const h of hs) { const b = await window.__fp.getOrig(h); if (!b || await window.__fp.sha(b.blob) !== h) return false; } return true; }, shasCap);
+    check(bytesOk && shasCap.includes(sha(fs.readFileSync(foto1))), "Los archivos de la captura en curso están en el teléfono con su huella (la foto, idéntica al original)");
+
+    // grabación cortada: se cierra el navegador mientras graba
+    await page.click("#dictar"); await sleep(4500);
+    await ctx.close();
+    ctx = await chromium.launchPersistentContext(perfil, opts); page = ctx.pages()[0] || await ctx.newPage(); vigilar(page); await ctx.setOffline(true);
+    await page.goto(URL_APP); await page.waitForFunction(() => /Se recuperó una captura/.test(document.getElementById("msg").textContent), null, { timeout: 10000 }).catch(() => {});
+    const m2 = await page.textContent("#msg");
+    check(/grabación interrumpida/.test(m2) && (await page.$$("#adjuntos audio")).length === 2 && (await page.$$("#adjuntos img")).length === 1, "Navegador cerrado mientras grababa: se rescata la grabación interrumpida y lo anterior", m2.trim().slice(0, 100));
+    const capInt = await page.evaluate(async () => { await window.__fp.esperar(); return window.__fp.captura(); });
+    const audInt = capInt && capInt.items.find((i) => /interrumpido/.test(i.nombre));
+    check(audInt && audInt.bytes > 2000, "La grabación interrumpida tiene contenido", audInt && audInt.bytes + " bytes");
+
+    // respaldar con captura pendiente: avisa y ofrece guardarla
+    const [dl2] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), (async () => { await page.click("#exportar"); await page.waitForSelector("#cpGuardar"); check(/captura sin guardar/.test(await page.textContent("#dlgIn")), "Al respaldar con una captura sin guardar, la app avisa"); await page.click("#cpGuardar"); })()]);
+    const zip2 = path.join(TMP, "respaldo-2.zip"); await dl2.saveAs(zip2);
+    const regs2 = await page.evaluate(() => window.__fp.allRegs());
+    const nuevo = regs2.find((r) => /sin guardar/.test(r.original.texto));
+    check(regs2.length === nAntes + 1 && nuevo && nuevo.original.archivos.length === 3, "«Guardar y respaldar» crea el registro con los 3 archivos", regs2.length + " registros");
+    const unz2 = path.join(TMP, "unz2"); fs.mkdirSync(unz2);
+    execFileSync("python3", ["-c", `import zipfile;zipfile.ZipFile('${zip2}').extractall('${unz2}')`]);
+    check(fs.existsSync(path.join(unz2, "registros", nuevo.id + ".json")) && nuevo.original.archivos.every((a) => fs.readdirSync(path.join(unz2, "originales")).some((f) => f.startsWith(a.sha256))), "El paquete incluye el registro recién guardado y sus originales");
+    check(!(await page.evaluate(() => window.__fp.captura())) && await page.isHidden("#enCurso"), "Tras guardar, ya no queda captura en curso");
+    await ctx.setOffline(false);
+
     // ---------- diagnóstico del teléfono ----------
+    if (!(await page.evaluate(() => document.getElementById("diag").open))) await page.click("#diag summary");
     await page.click("#autoprueba"); await page.waitForFunction(() => /Huellas locales/.test(document.getElementById("verRes").textContent), null, { timeout: 20000 });
     const diag = await page.textContent("#verRes");
     fs.writeFileSync(path.join(TMP, "diagnostico.txt"), diag);

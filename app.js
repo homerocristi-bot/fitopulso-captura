@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.03-2";
+const VERSION = "2026.12.04-1";
 const PREDIOS = [
   { id: "p-tilos", nombre: "Agrícola Los Tilos (sintético)", sectores: [
     { id: "s1", n: "Sector 1", d: "Invernadero · tomate larga vida · 0,5 ha" },
@@ -89,27 +89,87 @@ function drawSel() {
   $("sectores").innerHTML = p.sectores.map((s) => `<button class="chip" data-s="${s.id}" aria-pressed="${s.id === state.sector}">${esc(s.n)}<small>${esc(s.d)}</small></button>`).join("");
   try { localStorage.setItem("fp-sel", JSON.stringify({ predio: state.predio, sector: state.sector })); } catch (e) {}
 }
-$("predio").onchange = (e) => { state.predio = e.target.value; drawSel(); };
-$("sectores").onclick = (e) => { const b = e.target.closest("[data-s]"); if (b) { state.sector = b.dataset.s; drawSel(); } };
+$("predio").onchange = (e) => { state.predio = e.target.value; drawSel(); if (capturaPendiente()) persistirCaptura(); };
+$("sectores").onclick = (e) => { const b = e.target.closest("[data-s]"); if (b) { state.sector = b.dataset.s; drawSel(); if (capturaPendiente()) persistirCaptura(); } };
 
-/* ================= adjuntos en curso ================= */
-function addFile(f, kind, extra) { if (!f || !f.size) return; state.pend.push({ file: f, kind, url: URL.createObjectURL(f), ...(extra || {}) }); drawPend(); }
+/* ================= captura en curso: se guarda sola en el teléfono =================
+   Cada audio, foto y la nota quedan en IndexedDB apenas se capturan (antes de tocar «Guardar en el teléfono»),
+   para que cambiar de app, recargar, cerrar o quedarse sin batería no los pierda. Al reabrir se recupera. */
+const CAPTURA = "captura-en-curso", GRAB = "grabacion-en-curso";
+let guardandoCaptura = Promise.resolve();
+function persistirCaptura() {
+  guardandoCaptura = guardandoCaptura.then(async () => {
+    if (!idb) return;
+    const items = state.pend.filter((a) => a.sha256).map((a) => ({ sha256: a.sha256, kind: a.kind, nombre: a.file.name || "", mime: a.file.type || "", bytes: a.file.size,
+      duracion_s: a.duracion_s, pico: a.pico, silencio: a.silencio, grabado_en_app: a.grabado_en_app, texto_en_vivo: a.texto_en_vivo,
+      vivo: (state.transc.find((t) => t.ref === a) || {}).texto || null }));
+    const texto = $("texto").value;
+    if (!items.length && !texto.trim()) await tx(["ajustes"], "readwrite", (t) => { t.objectStore("ajustes").delete(CAPTURA); });
+    else await setAj(CAPTURA, { predio: state.predio, sector: state.sector, texto, items, actualizado: new Date().toISOString() });
+    actualizarAvisoCaptura();
+  }).catch((e) => { $("msg").innerHTML = `<span class="err">No se pudo dejar la captura a salvo en el teléfono: ${esc(e.message || e)}</span>`; });
+  return guardandoCaptura;
+}
+const capturaPendiente = () => state.pend.length > 0 || $("texto").value.trim() !== "" || !!state.rec;
+function actualizarAvisoCaptura() {
+  const n = state.pend.length; const t = $("texto").value.trim();
+  $("enCurso").hidden = !capturaPendiente();
+  $("enCurso").textContent = state.rec ? "Grabando… lo grabado se va guardando en el teléfono." : `Captura en curso guardada en el teléfono (${n} archivo(s)${t ? " y nota" : ""}). Toca «Guardar en el teléfono» para convertirla en registro.`;
+}
+async function addFile(f, kind, extra) {
+  if (!f || !f.size) return;
+  const a = { file: f, kind, url: URL.createObjectURL(f), ...(extra || {}) }; state.pend.push(a); drawPend();
+  // el original queda en la base apenas se captura, direccionado por su huella
+  a.sha256 = await sha(f);
+  await tx(["originales"], "readwrite", (t) => { t.objectStore("originales").put({ sha256: a.sha256, blob: new Blob([f], { type: f.type || "" }), bytes: f.size, mime: f.type || "", creado: new Date().toISOString(), origen: "captura en curso" }); });
+  await persistirCaptura();
+}
+async function recuperarCaptura() {
+  const c = await getAj(CAPTURA, null); const g = await getAj(GRAB, null);
+  if (!c && !g) return;
+  let n = 0, falt = 0;
+  if (c) {
+    if (c.predio) { state.predio = c.predio; state.sector = c.sector; drawSel(); }
+    if (c.texto && !$("texto").value) $("texto").value = c.texto;
+    for (const it of c.items || []) {
+      const b = await getOrig(it.sha256); if (!b) { falt++; continue; }
+      const f = new File([b.blob], it.nombre || "archivo", { type: it.mime || b.mime || "" });
+      const a = { file: f, kind: it.kind, url: URL.createObjectURL(f), sha256: it.sha256, duracion_s: it.duracion_s, pico: it.pico, silencio: it.silencio, grabado_en_app: it.grabado_en_app, texto_en_vivo: it.texto_en_vivo };
+      state.pend.push(a); if (it.vivo) state.transc.push({ texto: it.vivo, motor: "reconocimiento de voz del teléfono (es-CL, en vivo)", ref: a }); n++;
+    }
+  }
+  if (g && g.blob && g.blob.size) {
+    // grabación cortada (la app se cerró mientras grababa): se rescata lo grabado hasta el último guardado parcial
+    const type = g.mime || g.blob.type || "audio/webm";
+    const f = new File([g.blob], "dictado-interrumpido-" + (g.inicio || "").replace(/[:.]/g, "-") + "." + ext(type), { type });
+    await tx(["ajustes"], "readwrite", (t) => { t.objectStore("ajustes").delete(GRAB); });
+    await addFile(f, "audio", { ...(await analizarAudio(f)), grabado_en_app: true, interrumpido: true }); n++;
+  }
+  drawPend(); await persistirCaptura();
+  if (n || c?.texto) $("msg").innerHTML = `<span class="ok">Se recuperó una captura sin guardar</span> (${n} archivo(s)${c?.texto ? " y la nota" : ""}${g ? ", incluida una grabación interrumpida" : ""}). Revísala y toca «Guardar en el teléfono».${falt ? ` <span class="err">${falt} archivo(s) no se encontraron.</span>` : ""}`;
+}
 function drawPend() {
   const a = state.pend.map((a, i) => a.kind === "foto"
     ? `<figure><img src="${a.url}" alt="Foto ${i + 1}"><figcaption>${fmtB(a.file.size)} · <a href="#" data-q="${i}">quitar</a></figcaption></figure>`
-    : `<figure class="aud"><audio controls src="${a.url}"></audio><figcaption>Audio ${a.duracion_s ? mmss(a.duracion_s) + " · " : ""}${fmtB(a.file.size)}${a.silencio ? ' · <b style="color:var(--bad)">parece silencio</b>' : ""} · <a href="#" data-q="${i}">quitar</a></figcaption></figure>`).join("");
+    : `<figure class="aud"><audio controls src="${a.url}"></audio><figcaption>Audio ${a.duracion_s ? mmss(a.duracion_s) + " · " : ""}${fmtB(a.file.size)}${a.silencio ? ' · <b style="color:var(--bad)">parece silencio</b>' : ""}${a.interrumpido ? " · <b>recuperado de una grabación interrumpida</b>" : ""} · <a href="#" data-q="${i}">quitar</a></figcaption></figure>`).join("");
   const t = state.transc.map((t) => `<div class="capa"><span class="note">Texto en vivo (lectura automática, no es el original):</span><br>${esc(t.texto)}</div>`).join("");
   $("adjuntos").innerHTML = a + t;
 }
 $("adjuntos").onclick = (e) => {
   const q = e.target.closest("[data-q]"); if (!q) return; e.preventDefault();
   const a = state.pend.splice(+q.dataset.q, 1)[0]; URL.revokeObjectURL(a.url);
-  if (a.kind === "audio") state.transc = state.transc.filter((t) => t.ref !== a); drawPend();
+  if (a.kind === "audio") state.transc = state.transc.filter((t) => t.ref !== a); drawPend(); persistirCaptura();
 };
 for (const [id, k] of [["fAudio", "audio"], ["fAudio2", "audio"], ["fFoto", "foto"], ["fFoto2", "foto"]])
-  $(id).onchange = async (e) => { for (const f of [...e.target.files]) addFile(f, k, k === "audio" ? await analizarAudio(f) : null); e.target.value = ""; };
-function limpiar() { state.pend.forEach((a) => URL.revokeObjectURL(a.url)); state.pend = []; state.transc = []; $("texto").value = ""; drawPend(); }
-$("limpiar").onclick = () => { limpiar(); $("msg").textContent = ""; };
+  $(id).onchange = async (e) => { const fs = [...e.target.files]; e.target.value = ""; for (const f of fs) await addFile(f, k, k === "audio" ? await analizarAudio(f) : null); };
+function limpiar() { state.pend.forEach((a) => URL.revokeObjectURL(a.url)); state.pend = []; state.transc = []; $("texto").value = ""; drawPend(); return persistirCaptura(); }
+$("limpiar").onclick = () => {
+  if (!capturaPendiente()) return;
+  $("dlgIn").innerHTML = `<h2>¿Descartar la captura en curso?</h2><p>Se quitan de la pantalla ${state.pend.length} archivo(s)${$("texto").value.trim() ? " y la nota" : ""}. No se crea ningún registro.</p><div class="row"><button class="b danger" id="okDesc">Descartar</button><button class="b" id="noDesc">Seguir capturando</button></div>`;
+  $("dlg").showModal(); $("noDesc").onclick = () => $("dlg").close();
+  $("okDesc").onclick = async () => { $("dlg").close(); await limpiar(); $("msg").textContent = "Captura descartada."; };
+};
+let tTexto = null; $("texto").addEventListener("input", () => { clearTimeout(tTexto); tTexto = setTimeout(persistirCaptura, 400); actualizarAvisoCaptura(); });
 
 /* ================= dictado: grabación directa + texto en vivo opcional ================= */
 function mimeAudio() {
@@ -138,6 +198,10 @@ async function iniciarDictado() {
   const r = { stream, rec, chunks: [], t0: Date.now(), finales: [], parcial: "", srErr: null, sr: null, activo: true };
   rec.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
   rec.start(1000);
+  // guardado parcial de la grabación cada 3 s y al salir de la app: si se corta, se rescata al reabrir
+  const inicio = new Date().toISOString();
+  r.flush = () => r.chunks.length && idb ? setAj(GRAB, { blob: new Blob(r.chunks, { type: rec.mimeType || "audio/webm" }), mime: rec.mimeType, inicio, guardado: new Date().toISOString() }).catch(() => {}) : Promise.resolve();
+  r.tFlush = setInterval(r.flush, 3000);
   // medidor de nivel: si se mueve, el micrófono está entregando sonido a la grabación
   try {
     const AC = window.AudioContext || window.webkitAudioContext; r.ac = new AC(); const an = r.ac.createAnalyser(); an.fftSize = 512;
@@ -178,7 +242,7 @@ function pintarVivo(r) {
   $("vivo").innerHTML = esc(r.finales.join(" ")) + (r.parcial ? ` <span class="int">${esc(r.parcial)}</span>` : "") + (err ? "<br>" + err : "");
 }
 async function detenerDictado() {
-  const r = state.rec; if (!r) return; r.activo = false; state.rec = null;
+  const r = state.rec; if (!r) return; r.activo = false; state.rec = null; clearInterval(r.tFlush);
   try { r.sr && r.sr.stop(); } catch (e) {}
   await new Promise((res) => { r.rec.onstop = res; try { r.rec.requestData(); } catch (e) {} r.rec.stop(); });
   r.stream.getTracks().forEach((t) => t.stop()); try { r.ac && r.ac.close(); } catch (e) {}
@@ -187,15 +251,20 @@ async function detenerDictado() {
   const blob = new File([new Blob(r.chunks, { type })], "dictado-" + new Date().toISOString().replace(/[:.]/g, "-") + "." + ext(type), { type });
   if (!blob.size) { $("msg").innerHTML = '<span class="err">La grabación quedó vacía. Prueba «Grabadora del sistema».</span>'; return; }
   const info = await analizarAudio(blob); info.duracion_s = info.duracion_s || Math.round((Date.now() - r.t0) / 100) / 10;
-  addFile(blob, "audio", { ...info, grabado_en_app: true });
+  await addFile(blob, "audio", { ...info, grabado_en_app: true });
+  await tx(["ajustes"], "readwrite", (t) => { t.objectStore("ajustes").delete(GRAB); }); // ya quedó como audio completo
   const texto = r.finales.join(" ").trim();
   const vivo = !$("optVivo").checked ? { estado: "apagado" } : texto ? { estado: "ok" } : { estado: "sin texto", error: r.srErr || (r.srInicio ? "no-speech" : "no inició") };
   state.pend[state.pend.length - 1].texto_en_vivo = vivo;
   if (texto) { state.transc.push({ texto, motor: "reconocimiento de voz del teléfono (es-CL, en vivo)", ref: state.pend[state.pend.length - 1] }); drawPend(); }
+  await persistirCaptura();
   $("msg").innerHTML = info.silencio ? '<span class="err">El audio parece silencio. Revisa que otra app no esté usando el micrófono.</span>'
     : `<span class="ok">Audio de ${mmss(info.duracion_s)} listo para guardar.</span>` + (vivo.estado === "sin texto" ? ` <span class="warn">Sin texto en vivo: ${esc(srTexto(vivo.error))}.</span>` : "");
 }
 $("dictar").onclick = () => state.rec ? detenerDictado() : iniciarDictado();
+// al salir de la app (cambiar de app, bloquear la pantalla) se fuerza el guardado parcial
+document.addEventListener("visibilitychange", () => { if (document.hidden) { state.rec?.flush(); persistirCaptura(); } });
+addEventListener("pagehide", () => { state.rec?.flush(); });
 
 /* ================= cámara dentro de la app (respaldo si la cámara del sistema falla) ================= */
 $("camApp").onclick = async () => {
@@ -211,7 +280,7 @@ $("camTomar").onclick = async () => {
   const track = state.cam?.getVideoTracks()[0]; if (!track) return; let blob = null;
   try { if (window.ImageCapture) blob = await new ImageCapture(track).takePhoto(); } catch (e) {}
   if (!blob) { const v = $("camVideo"), c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext("2d").drawImage(v, 0, 0); blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.92)); }
-  addFile(new File([blob], "foto-" + Date.now() + ".jpg", { type: blob.type || "image/jpeg" }), "foto");
+  await addFile(new File([blob], "foto-" + Date.now() + ".jpg", { type: blob.type || "image/jpeg" }), "foto");
   $("camMsg").textContent = "Foto agregada (" + fmtB(blob.size) + "). Puedes tomar otra o cerrar.";
 };
 
@@ -239,10 +308,12 @@ async function gps() {
 
 /* ================= guardar: original inmutable + huella + relectura ================= */
 let dispositivo = null;
-$("guardar").onclick = async () => {
+$("guardar").onclick = () => guardarRegistro();
+async function guardarRegistro() {
   if (state.rec) await detenerDictado();
+  await guardandoCaptura;
   const texto = $("texto").value;
-  if (!texto.trim() && !state.pend.length) { $("msg").textContent = "Dicta, toma una foto o escribe algo antes de guardar."; return; }
+  if (!texto.trim() && !state.pend.length) { $("msg").textContent = "Dicta, toma una foto o escribe algo antes de guardar."; return false; }
   $("guardar").disabled = true; $("msg").textContent = "Guardando…";
   try {
     const p = PREDIOS.find((p) => p.id === state.predio), s = p.sectores.find((s) => s.id === state.sector);
@@ -273,12 +344,12 @@ $("guardar").onclick = async () => {
     if (ok !== archivos.length) throw new Error("la relectura no coincide (" + ok + "/" + archivos.length + ")");
     // borrador inmediato y sin conexión (lectura por reglas)
     await generarLectura(id);
-    limpiar();
+    await limpiar();
     $("msg").innerHTML = `<span class="ok">Guardado y verificado en el teléfono</span> · ${archivos.length} archivo(s) · ${reg.ubicacion ? "con GPS (±" + reg.ubicacion.precision_m + " m)" : '<span style="color:var(--soil)">sin GPS: ' + esc(g.estado) + "</span>"}. ${reg.lecturas?.length || baseTexto(reg).trim() ? "Borrador listo en «Registros»." : "Transcribe el audio para tener borrador."}`;
-    render();
-  } catch (e) { $("msg").innerHTML = `<span class="err">No se pudo guardar: ${esc(e.message || e)}. Lo capturado sigue en pantalla.</span>`; }
+    render(); return true;
+  } catch (e) { $("msg").innerHTML = `<span class="err">No se pudo guardar: ${esc(e.message || e)}. Lo capturado sigue en pantalla y guardado como captura en curso.</span>`; return false; }
   finally { $("guardar").disabled = false; }
-};
+}
 
 /* ================= borrador por reglas (sin conexión) =================
    Fuentes de un registro: la nota escrita y, por cada audio, su transcripción más reciente. Todas entran al borrador. */
@@ -451,7 +522,20 @@ async function textoDiagnostico() {
   l.push(d ? `Último diagnóstico completo (${d.fecha}):\n${d.texto}` : "Diagnóstico completo: no se ha ejecutado en este teléfono (Diagnóstico → Probar micrófono, cámara y almacenamiento).");
   return l.join("\n") + "\n";
 }
+/* Antes de respaldar: si hay una captura sin convertir en registro, se ofrece guardarla para que entre al paquete. */
+function preguntarCapturaPendiente() {
+  return new Promise((ok) => {
+    if (!capturaPendiente()) return ok("seguir");
+    $("dlgIn").innerHTML = `<h2>Hay una captura sin guardar</h2><p>${state.pend.length} archivo(s)${$("texto").value.trim() ? " y una nota" : ""} todavía no son un registro, así que no entrarían al respaldo. Están a salvo en el teléfono.</p>
+      <div class="row"><button class="b p" id="cpGuardar">Guardar y respaldar</button><button class="b" id="cpSin">Respaldar sin ella</button><button class="b" id="cpNo">Cancelar</button></div>`;
+    $("dlg").showModal();
+    $("cpGuardar").onclick = () => { $("dlg").close(); ok("guardar"); }; $("cpSin").onclick = () => { $("dlg").close(); ok("seguir"); }; $("cpNo").onclick = () => { $("dlg").close(); ok("cancelar"); };
+  });
+}
 async function exportar() {
+  const dec = await preguntarCapturaPendiente();
+  if (dec === "cancelar") return;
+  if (dec === "guardar" && !(await guardarRegistro())) { $("respMsg").innerHTML = '<span class="err">No se pudo guardar la captura; no se creó el paquete.</span>'; return; }
   $("respMsg").textContent = "Creando paquete…";
   try {
     const { zip, nombre, regs, nOrig } = await crearPaquete();
@@ -471,7 +555,13 @@ async function exportar() {
   } catch (e) { $("respMsg").innerHTML = `<span class="err">No se pudo crear el paquete: ${esc(e.message || e)}</span>`; }
 }
 $("exportar").onclick = exportar;
-$("respaldarBar").onclick = async () => { const url = await getAj("servidor", ""); if (url && await net()) { $("srvMsg").textContent = ""; await sincronizar(url); } else await exportar(); };
+$("respaldarBar").onclick = async () => {
+  const url = await getAj("servidor", "");
+  if (!(url && await net())) return exportar();
+  const dec = await preguntarCapturaPendiente(); if (dec === "cancelar") return;
+  if (dec === "guardar" && !(await guardarRegistro())) return;
+  $("srvMsg").textContent = ""; await sincronizar(url);
+};
 
 async function revisarPaquete(blob) {
   const files = await FPZip.leerZip(blob); const map = new Map(files.map((f) => [f.name, f.data])); const errores = [];
@@ -686,8 +776,9 @@ openDB().then(async (d) => {
   idb = d;
   dispositivo = await getAj("dispositivo", null); if (!dispositivo) { dispositivo = "tel-" + uid().slice(0, 8); await setAj("dispositivo", dispositivo); }
   $("srvUrl").value = await getAj("servidor", "");
+  await recuperarCaptura(); actualizarAvisoCaptura();
   render(); net().then(autoSync); avisoProteccion(); iniciarGps();
   try { navigator.storage?.persist?.(); } catch (e) {}
 }).catch((e) => { $("fatal").hidden = false; $("fatal").textContent = "Este navegador no permite guardar datos aquí (" + (e?.message || e) + "). No uses esta vista para capturar."; $("guardar").disabled = true; });
-window.__fp = { allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION };
+window.__fp = { allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura };
 })();
