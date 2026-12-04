@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.04-1";
+const VERSION = "2026.12.04-2";
 const PREDIOS = [
   { id: "p-tilos", nombre: "Agrícola Los Tilos (sintético)", sectores: [
     { id: "s1", n: "Sector 1", d: "Invernadero · tomate larga vida · 0,5 ha" },
@@ -370,7 +370,7 @@ const firma = (fs) => fs.map((f) => f.sha256).join("+");
 async function generarLectura(id) {
   const r = await getReg(id); const fs = fuentes(r);
   if (!fs.length) return r; // solo audio sin texto: no se inventa borrador
-  const lec = FPReglas.validar(fs, FPReglas.leer(fs, r.sector.n));
+  const lec = FPReglas.validar(fs, FPReglas.leer(fs, r.sector.n, r.sector.d));
   const sin = audiosSinTexto(r); if (sin) lec.dudas_generales.push(`${sin} audio(s) sin transcribir: su contenido no está en este borrador.`);
   return agregarCapa(id, "lecturas", { ...lec, motor: "reglas-v2 tomate (en el teléfono)", base: { firma: firma(fs), fuentes: fs.map((f) => ({ id: f.id, sha256: f.sha256, etiqueta: f.etiqueta })) }, creado: new Date().toISOString() });
 }
@@ -690,15 +690,18 @@ $("autoprueba").onclick = async () => {
   if (!SR) log(false, "Reconocimiento de voz: no existe en este navegador (el texto en vivo no funcionará; el audio sí)");
   else {
     // se arranca 4 s sin grabar: «no-speech» o un resultado significan que el servicio responde
+    $("verRes").textContent = out.join("\n") + "\n🗣 Di «prueba de voz» ahora (5 s)…";
     const res = await new Promise((ok) => {
       let fin = false; const done = (v) => { if (!fin) { fin = true; try { s.abort(); } catch (e) {} ok(v); } };
       const s = new SR(); s.lang = "es-CL"; s.interimResults = true;
       let oye = false; s.onaudiostart = () => { oye = true; };
-      s.onresult = () => done("ok"); s.onerror = (e) => done(e.error); s.onend = () => done(oye ? "escuchó sin voz" : "terminó sin escuchar");
+      s.onresult = (e) => { const t = [...e.results].map((x) => x[0].transcript).join(" ").trim(); if (t) done("ok:" + t); }; s.onerror = (e) => done(e.error); s.onend = () => done(oye ? "escuchó sin voz" : "terminó sin escuchar");
       try { s.start(); } catch (e) { done(e.message); } setTimeout(() => done(oye ? "escuchó sin voz" : "sin respuesta en 5 s"), 5000);
     });
-    const bien = res === "ok" || res === "no-speech" || res === "escuchó sin voz";
-    log(bien, "Reconocimiento de voz (texto en vivo): " + (NAV === "edge" ? "[Edge] " : "") + (bien ? "responde" : (res === "sin respuesta en 5 s" || res === "terminó sin escuchar" ? "el navegador no lo activa (" + res + "); usa Chrome o transcribe después" : srTexto(res)) + " [" + res + "]"));
+    const bien = res.startsWith("ok:"); // solo cuenta si de verdad transcribió algo
+    log(bien, "Reconocimiento de voz (texto en vivo): " + (NAV === "edge" ? "[Edge] " : "") + (bien ? "funciona, entendió «" + res.slice(3) + "»" : "no transcribió nada" + (res === "no-speech" || res === "escuchó sin voz" ? " aunque escuchó (si hablaste, este navegador no lo transcribe)" : " (" + srTexto(res) + ")") + " [" + res + "]. El audio se graba igual; transcribe con Whisper en el PC."));
+    await setAj("vivoProbado", { ok: bien, nav: NAV, fecha: new Date().toISOString() });
+    ajustarVivo();
   }
   if (navigator.geolocation) {
     const g = await new Promise((ok) => navigator.geolocation.getCurrentPosition((p) => ok(`posición ±${Math.round(p.coords.accuracy)} m`), (e) => ok(e.code === 1 ? "✗permiso denegado" : e.code === 2 ? "✗sin posición (¿ubicación apagada?)" : "✗sin posición en 15 s (normal sin datos móviles: el GPS tarda en la primera posición)"), { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 }));
@@ -731,6 +734,20 @@ function aviso(html) { $("banner").innerHTML = html; $("banner").hidden = false;
 /* Sin app instalada Chrome puede no conceder almacenamiento persistente: si el teléfono se llena, podría borrar los datos.
    Se avisa hasta que la protección esté concedida. */
 const NAV = /EdgA\//.test(navigator.userAgent) ? "edge" : /SamsungBrowser/.test(navigator.userAgent) ? "samsung" : /HuaweiBrowser/.test(navigator.userAgent) ? "huawei" : /Chrome\//.test(navigator.userAgent) ? "chrome" : "otro";
+/* Texto en vivo: no se promete donde no funciona. En Edge para Android quedó probado que no transcribe (no-speech),
+   así que viene apagado salvo que el diagnóstico del propio teléfono demuestre que sí transcribe. */
+async function ajustarVivo() {
+  const p = await getAj("vivoProbado", null); const nota = $("vivoNota");
+  const probadoMal = p && p.nav === NAV && !p.ok, probadoBien = p && p.nav === NAV && p.ok;
+  const sinSR = !SR;
+  if (sinSR || probadoMal || (NAV === "edge" && !probadoBien)) {
+    $("optVivo").checked = false; nota.hidden = false;
+    nota.textContent = sinSR ? "Este navegador no tiene reconocimiento de voz: el texto en vivo no está disponible."
+      : NAV === "edge" ? "En Edge el texto en vivo no transcribe (probado en tu teléfono). Queda apagado: tu audio se guarda siempre y se transcribe con Whisper en el PC."
+      : "El diagnóstico de este teléfono mostró que el texto en vivo no transcribe. Queda apagado: el audio se guarda siempre.";
+  } else if (probadoBien) { nota.hidden = false; nota.textContent = "Texto en vivo probado en este teléfono: funciona con señal."; }
+  else nota.hidden = true;
+}
 const PASOS_INSTALAR = {
   edge: "En Edge toca el menú <b>···</b> (abajo al centro) y elige <b>Agregar al teléfono</b> o <b>Instalar app</b>. Si no aparece, usa <b>Agregar a la pantalla de inicio</b>.",
   chrome: "En Chrome toca el menú <b>⋮</b> y elige <b>Instalar aplicación</b> o <b>Agregar a pantalla principal</b>.",
@@ -776,7 +793,7 @@ openDB().then(async (d) => {
   idb = d;
   dispositivo = await getAj("dispositivo", null); if (!dispositivo) { dispositivo = "tel-" + uid().slice(0, 8); await setAj("dispositivo", dispositivo); }
   $("srvUrl").value = await getAj("servidor", "");
-  await recuperarCaptura(); actualizarAvisoCaptura();
+  await recuperarCaptura(); actualizarAvisoCaptura(); await ajustarVivo();
   render(); net().then(autoSync); avisoProteccion(); iniciarGps();
   try { navigator.storage?.persist?.(); } catch (e) {}
 }).catch((e) => { $("fatal").hidden = false; $("fatal").textContent = "Este navegador no permite guardar datos aquí (" + (e?.message || e) + "). No uses esta vista para capturar."; $("guardar").disabled = true; });

@@ -35,5 +35,26 @@ check(!l2.discrepancia_nota_audio, "Nota y audio que dicen lo mismo → sin duda
 const S3 = [{ id: "a1", tipo: "audio", etiqueta: "audio", texto: "Hay que mejorar los brotes" }];
 const it3 = R.leer(S3, "Sector 1").items[0];
 check(it3.labor === "desbrote" && /«mejorar»/.test(it3.motivo_duda), "«mejorar los brotes» → desbrote con duda del verbo");
+// ---- cuarto paquete (2026-12-04 01:37 UTC): 7 dictados nuevos, Whisper medium ----
+const S4b = ["Nuevamente los brotes siguen creciendo", "Los pasillos se han limpiado. Buen trabajo", "Se detectaron estructuras del invernadero dañadas. Hay que reparar", "Presencia de oídio en el cultivo"]
+  .map((t, i) => ({ id: "b" + (i + 1), tipo: "audio", etiqueta: "audio " + (i + 1), texto: t }));
+const l4b = R.validar(S4b, R.leer(S4b, "Sector 4", "Aire libre · tomate industrial · 2,0 ha"));
+console.log("Sector 4 (b):", JSON.stringify(l4b.items.map((i) => [i.categoria, i.temas.join("|"), i.labor, i.duda ? i.motivo_duda : ""])), "|", l4b.dudas_generales.join(" / "));
+check(new Set(l4b.items.map((i) => i.fuente)).size === 4, "Sector 4 (b): usa los 4 audios");
+check(l4b.items.some((i) => /brotes siguen/.test(i.texto) && i.labor === "desbrote" && i.duda), "«brotes siguen creciendo» → desbrote con duda");
+check(l4b.items.some((i) => /pasillos se han limpiado/.test(i.texto) && i.categoria === "ejecución declarada"), "«los pasillos se han limpiado» → ejecución declarada");
+check(l4b.items.some((i) => i.temas.includes("estructura del invernadero dañada") && i.labor === "reparación de estructura del invernadero"), "Estructuras del invernadero dañadas → propone reparación");
+check(l4b.items.some((i) => /oídio/.test(i.texto) && i.categoria === "problema sanitario"), "Oídio → problema sanitario");
+check(l4b.lugar_distinto && l4b.dudas_generales.some((d) => /aire libre/.test(d)), "Habla de invernadero en un sector de aire libre → duda");
+const S2c = ["Invernadero 4 con ventanas rotas", "Falta envoltura y deshoje", "Tomates cherry sobre maduros"]
+  .map((t, i) => ({ id: "c" + (i + 1), tipo: "audio", etiqueta: "audio " + (i + 1), texto: t }));
+const l2c = R.validar(S2c, R.leer(S2c, "Sector 2", "Invernadero · tomate cherry · 0,4 ha"));
+console.log("Sector 2 cherry:", JSON.stringify(l2c.items.map((i) => [i.categoria, i.temas.join("|"), i.labor, i.duda ? i.motivo_duda : ""])), "|", l2c.dudas_generales.join(" / "));
+check(l2c.items.some((i) => /ventanas rotas/.test(i.texto) && i.labor === "reparación de estructura del invernadero" && i.alertas.length), "«ventanas rotas» → propone reparación, con alerta");
+check(l2c.items.some((i) => /sobre maduros/.test(i.texto) && i.labor === "cosecha"), "«sobre maduros» → propone cosecha");
+check(l2c.items.some((i) => /deshoje/.test(i.texto) && i.labor === "deshoje" && i.duda && /envoltura/.test(i.motivo_duda)), "«falta envoltura y deshoje» → deshoje, con duda sobre «envoltura»");
+check(l2c.lugar_distinto && l2c.dudas_generales.some((d) => /invernadero 4/.test(d)), "Nombra invernadero 4 estando en el sector 2 → duda");
+const S3ok = [{ id: "x", tipo: "audio", etiqueta: "audio", texto: "Invernadero 3 con buena cuaja" }];
+check(!R.leer(S3ok, "Sector 3", "Invernadero · tomate injertado · 0,6 ha").lugar_distinto, "Invernadero 3 en el sector 3 → sin duda de lugar");
 console.log(`\n${ok}/${n} casos reales pasaron`);
 process.exit(ok === n ? 0 : 1);

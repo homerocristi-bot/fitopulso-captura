@@ -8,6 +8,8 @@
     ["desbrote", /desbrot|\b(elimin|sac|quit|retir|cort|limpi)\w*\s+(\w+\s+){0,2}(brotes|chupones|hijuelos|axilares)/i],
     ["deshoje", /deshoj|\b(elimin|sac|quit|retir|cort|baj)\w*\s+(\w+\s+){0,2}hojas/i],
     ["bajada y tutorado de plantas", /tutor|enrollar|enrolla|\bbaj\w*\s+(las\s+)?plantas|descolg/i],
+    ["reparación de estructura del invernadero", /\brepar\w*/i],
+    ["cosecha", /cosech/i],
     ["despunte", /despunt|\bcap(ar|en|aron)\b/i],
     ["raleo de racimos o frutos", /ralea|raleo/i],
     ["control de malezas", /\b(elimin|sac|limpi|control)\w*\s+(\w+\s+){0,2}malezas?/i],
@@ -31,10 +33,17 @@
     { t: "aborto floral", re: /abort|flores? abortad|ca[íi]da de flores/i, cat: "observación", alerta: () => "aborto floral: revisar temperatura, polinización y carga" },
     { t: "racimos ocultos en el follaje", re: /racimos?[^.]{0,30}ocult|ocult[^.]{0,20}follaje/i, cat: "observación", labor: () => "deshoje" },
     { t: "exceso de brotes", re: /\b(muchos|muy grandes|exceso de|grandes|largos)\b[^.]{0,15}\bbrotes|\bbrotes\b[^.]{0,15}\b(grandes|largos|atrasad|atraso)/i, cat: "observación" },
-    { t: "maleza", re: /maleza/i, cat: "observación", labor: () => "control de malezas" }];
+    { t: "maleza", re: /maleza/i, cat: "observación", labor: () => "control de malezas" },
+    { t: "estructura del invernadero dañada", re: /estructura\w*[^.]{0,30}(dañad|rot|ca[íi]d|quebrad)|(ventana|plástico|plastico|malla|techo|cortina|puerta)s?\s+(\w+\s+){0,2}(rot|dañad|rasgad|quebrad|abiert)/i, cat: "observación",
+      alerta: () => "daño en la estructura: riesgo para el cultivo (temperatura, viento, plagas)", labor: () => "reparación de estructura del invernadero" },
+    { t: "fruta sobremadura", re: /sobre\s*madur|sobremadur|pasad[oa]s? de madur/i, cat: "observación",
+      alerta: () => "fruta sobremadura: programar cosecha", labor: () => "cosecha" },
+    { t: "envoltura (¿enrollado de plantas?)", re: /envoltura|envolver/i, cat: "observación",
+      duda: () => "«envoltura» no es una labor habitual: ¿quiso decir enrollado de plantas en el hilo (tutorado)? Confirmar la palabra" },
+    { t: "limpieza de pasillos", re: /pasillos?[^.]{0,25}limpi|limpi[^.]{0,25}pasillos?/i, cat: "observación" }];
 
   const K = [["recomendación", /recomiend|sugiero|convendr[íi]a/i],
-    ["ejecución declarada", /(se |ya |ayer )?(aplic[óo]|aplicaron|regaron|desbrotaron|deshojaron|se hizo|hicieron|pasaron)\b/i],
+    ["ejecución declarada", /(se |ya |ayer )?(aplic[óo]|aplicaron|regaron|desbrotaron|deshojaron|limpiaron|cosecharon|repararon|se hizo|hicieron|pasaron)\b|\bse han? \w+(ado|ido)\b/i],
     ["hipótesis", /puede ser|podr[íi]a ser|parece que|posible|quiz[áa]s|sospecho/i],
     ["trabajo indicado", /hay que|tienen que|falta hacer|aplicar|regar|desbrotar|deshojar|eliminar|sacar|bajar|revisar|monitorear|programar|mejorar/i],
     ["medición", /\d+[,.]?\d*\s*(mm|mil[íi]metros|cm|ds\/m|ms|°|grados|brix|%|kg|litros|l\/ha|ppm)|\bbrix\b|calibre|\bce\b|\bph\b|conductividad/i],
@@ -59,6 +68,7 @@
       if (cat === "observación" && T.cat !== "observación") cat = T.cat;
       const al = T.alerta && T.alerta(f); if (al) alertas.push(al);
       if (!labor && T.labor) { const l = T.labor(f); if (l) labor = l; }
+      if (T.duda) dudas.push(T.duda(f));
     }
     if (/\bno\b|\bsin\b/i.test(f)) dudas.push("contiene negación: confirmar sentido");
     // En tomate «brotes» casi siempre lleva a desbrote (eliminarlos). Si el dictado no lo dice, se propone y se marca la duda.
@@ -74,7 +84,8 @@
   }
 
   /* fuentes: [{id, tipo:"nota"|"audio", etiqueta, texto}] · sectorElegido: "Sector 2" */
-  function leer(fuentes, sectorElegido) {
+  /* sectorDesc: descripción del sector elegido, p. ej. «Invernadero · tomate cherry · 0,4 ha» o «Aire libre · …» */
+  function leer(fuentes, sectorElegido, sectorDesc) {
     fuentes = fuentes.filter((f) => f.texto && f.texto.trim());
     const items = [], dudasGenerales = [];
     for (const fu of fuentes) for (const f of frases(fu.texto)) items.push({ ...leerFrase(f), fuente: fu.id, fuente_etiqueta: fu.etiqueta });
@@ -90,10 +101,19 @@
       if (!comunes.length) { discrepancia = "La nota escrita y el audio hablan de cosas distintas. Confirma que ambos corresponden a este sector y momento."; dudasGenerales.push(discrepancia); }
     }
     if (sector_distinto) dudasGenerales.push(`El dictado menciona ${menc.join(", ")}, pero se guardó en ${sectorElegido}.`);
+    // lugar nombrado que no calza con el registro: otro invernadero, o invernadero en un sector de aire libre
+    const numSector = (String(sectorElegido || "").match(/\d+/) || [])[0];
+    const inv = [...new Set(fuentes.flatMap((f) => [...f.texto.matchAll(/invernadero\s+(?:n[úu]mero\s+)?(\d+|uno|dos|tres|cuatro|cinco|seis)/gi)].map((m) => m[1].toLowerCase())))]
+      .map((n) => ({ uno: "1", dos: "2", tres: "3", cuatro: "4", cinco: "5", seis: "6" }[n] || n));
+    const otros = inv.filter((n) => n !== numSector);
+    if (otros.length) dudasGenerales.push(`El dictado nombra invernadero ${otros.join(", ")}, pero el registro es del ${sectorElegido}. Confirma dónde se observó.`);
+    if (/aire libre/i.test(sectorDesc || "") && fuentes.some((f) => /invernadero/i.test(f.texto)))
+      dudasGenerales.push(`El dictado habla de invernadero, pero el ${sectorElegido} es de aire libre. Confirma el lugar.`);
+    const lugar_distinto = otros.length > 0 || dudasGenerales.some((d) => /aire libre/.test(d));
     const nAud = audios.length;
     return {
       resumen: `Lectura automática por reglas (tomate), hecha en el teléfono. Fuentes: ${nota ? "nota escrita" : ""}${nota && nAud ? " + " : ""}${nAud ? nAud + " audio(s) transcrito(s)" : ""}. Revisa cada ítem.`,
-      sector_mencionado, sector_distinto, discrepancia_nota_audio: discrepancia, dudas_generales: dudasGenerales, items
+      sector_mencionado, sector_distinto, lugar_distinto, discrepancia_nota_audio: discrepancia, dudas_generales: dudasGenerales, items
     };
   }
 
