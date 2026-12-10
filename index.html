@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>FitoPulso Captura</title>
-<meta name="description" content="Captura en terreno sin conexión: dictado con audio original, fotos y borrador para revisar. Demostración con datos sintéticos.">
+<meta name="description" content="Captura en terreno sin conexión: dictado con audio original, fotos y borrador para revisar.">
 <meta name="theme-color" content="#1f6b3a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -19,13 +19,20 @@
   </header>
   <div id="banner" class="banner" hidden></div>
   <div id="proteger" class="warnbox" hidden></div>
-  <p class="note">Demostración PFM-1 con <b>datos sintéticos</b>. Todo se guarda primero en este teléfono, con su huella SHA-256, y funciona sin señal.</p>
+  <p class="note">Todo se guarda primero en este teléfono, con su huella SHA-256, y funciona sin señal.</p>
   <div id="fatal" class="err" hidden></div>
 
   <section class="card" aria-labelledby="h-predio">
     <h2 id="h-predio">1. Predio y sector</h2>
     <select id="predio" aria-label="Predio"></select>
     <div class="chips" id="sectores" role="group" aria-label="Sector"></div>
+    <p class="note">Si dictas otro predio o sector («para el sector 7…»), lo dicho manda sobre lo elegido aquí.</p>
+    <details class="more">
+      <summary>Predios de este teléfono</summary>
+      <p class="note" id="fichaEstado"></p>
+      <label class="b" for="fFicha">Cargar ficha de predios<input id="fFicha" type="file" accept=".json,application/json"></label>
+      <div id="fichaMsg" class="note" role="status"></div>
+    </details>
   </section>
 
   <section class="card" aria-labelledby="h-obs">
@@ -44,12 +51,13 @@
       <div class="row">
         <button class="b" id="camApp">Cámara dentro de la app</button>
         <label class="b" for="fFoto2">Fotos de la galería<input id="fFoto2" type="file" accept="image/*" multiple></label>
+        <label class="b" for="fRecibido">Foto o archivo recibido (WhatsApp, correo)<input id="fRecibido" type="file" accept="image/*,.jpg,.jpeg,.png,.heic,.webp" multiple></label>
         <label class="b" for="fAudio">Grabadora del sistema<input id="fAudio" type="file" accept="audio/*" capture></label>
         <label class="b" for="fAudio2">Audio guardado<input id="fAudio2" type="file" accept="audio/*,video/mp4,video/webm,.m4a,.amr,.3gp,.ogg,.opus,.wav,.mp3"></label>
       </div>
       <label class="chk"><input type="checkbox" id="optVivo" checked> Texto en vivo mientras dicto (usa el reconocimiento de voz del teléfono; el audio original se guarda siempre)</label>
       <p class="note" id="vivoNota" hidden></p>
-      <label class="chk"><input type="checkbox" id="optGps" checked> Guardar la ubicación GPS del registro</label>
+      <label class="chk"><input type="checkbox" id="optGps" checked> Guardar el GPS de cada dictado y foto tomada aquí (las fotos importadas no reciben el GPS de este momento)</label>
     </details>
     <div class="att" id="adjuntos"></div>
     <label for="texto">Nota escrita (opcional)</label>
@@ -107,6 +115,7 @@
 </div></dialog>
 
 <script src="zip.js"></script>
+<script src="exif.js"></script>
 <script src="sync.js"></script>
 <script src="reglas.js"></script>
 <script src="app.js"></script>

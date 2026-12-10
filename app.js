@@ -3,8 +3,11 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.04-3";
-const PREDIOS = [
+const VERSION = "2026.12.10-1";
+/* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
+   Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
+   generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
+const PREDIOS_DEMO = [
   { id: "p-tilos", nombre: "Agrícola Los Tilos (sintético)", sectores: [
     { id: "s1", n: "Sector 1", d: "Invernadero · tomate larga vida · 0,5 ha" },
     { id: "s2", n: "Sector 2", d: "Invernadero · tomate cherry · 0,4 ha" },
@@ -13,6 +16,16 @@ const PREDIOS = [
   { id: "p-sanramon", nombre: "Parcela San Ramón (sintético)", sectores: [
     { id: "s1", n: "Sector 1", d: "Aire libre · tomate de consumo fresco · 1,5 ha" },
     { id: "s2", n: "Sector 2", d: "Invernadero · tomate larga vida · 0,3 ha" }] }];
+const OTRO = { id: "otro", nombre: "Otro predio (lo digo al dictar)", sectores: [] };
+const TODO = { id: "predio", n: "Todo el predio", d: "o lo digo al dictar" };
+let PREDIOS = [...PREDIOS_DEMO, OTRO], FICHA = null;
+function usarFicha(f) { FICHA = f; PREDIOS = [...(f ? f.predios : PREDIOS_DEMO), OTRO]; }
+const sectoresDe = (p) => [TODO, ...((p && p.sectores) || [])];
+/* Predio y sector elegidos en pantalla en este momento (el dictado puede cambiarlos después, al leerlo). */
+function selActual() {
+  const p = PREDIOS.find((x) => x.id === state.predio) || PREDIOS[0]; const s = sectoresDe(p).find((x) => x.id === state.sector) || TODO;
+  return { predio: { id: p.id, nombre: p.nombre, ...(FICHA && p.id !== "otro" ? { canonico: true } : {}) }, sector: { id: s.id, n: s.n, d: s.d || "" } };
+}
 const { CATS, LABORES } = FPReglas; // reglas de tomate en reglas.js (comparten pruebas con Node)
 
 const $ = (id) => document.getElementById(id);
@@ -27,7 +40,7 @@ const mmss = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padSta
 const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/mpeg": "mp3", "audio/wav": "wav", "audio/amr": "amr", "audio/3gpp": "3gp", "video/mp4": "mp4", "video/webm": "webm" };
 const ext = (type, name) => EXT[(type || "").split(";")[0]] || ((name || "").match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toLowerCase()) || "bin";
 
-const state = { predio: PREDIOS[0].id, sector: "s1", pend: [], transc: [], rec: null, cam: null };
+const state = { predio: PREDIOS[0].id, sector: "predio", pend: [], transc: [], rec: null, cam: null };
 try { const s = JSON.parse(localStorage.getItem("fp-sel") || "{}"); if (s.predio) state.predio = s.predio; if (s.sector) state.sector = s.sector; } catch (e) {}
 
 /* ================= IndexedDB ================= */
@@ -84,9 +97,10 @@ setInterval(() => { if (!document.hidden) net(); }, 30000);
 /* ================= predio / sector ================= */
 function drawSel() {
   $("predio").innerHTML = PREDIOS.map((p) => `<option value="${p.id}"${p.id === state.predio ? " selected" : ""}>${esc(p.nombre)}</option>`).join("");
-  const p = PREDIOS.find((p) => p.id === state.predio) || PREDIOS[0];
-  if (!p.sectores.some((s) => s.id === state.sector)) state.sector = p.sectores[0].id;
-  $("sectores").innerHTML = p.sectores.map((s) => `<button class="chip" data-s="${s.id}" aria-pressed="${s.id === state.sector}">${esc(s.n)}<small>${esc(s.d)}</small></button>`).join("");
+  const p = PREDIOS.find((p) => p.id === state.predio) || PREDIOS[0]; state.predio = p.id;
+  if (!sectoresDe(p).some((s) => s.id === state.sector)) state.sector = TODO.id;
+  $("fichaEstado").innerHTML = FICHA ? `Ficha cargada: ${FICHA.predios.length} predio(s), ${FICHA.predios.reduce((n, x) => n + x.sectores.length, 0)} sectores · ${esc(fecha(FICHA.cargada))} · huella ${FICHA.sha256.slice(0, 8)}` : "Se muestran predios de <b>demostración</b>. Carga la ficha de tus predios (archivo .json de OneDrive) para usar los reales.";
+  $("sectores").innerHTML = sectoresDe(p).map((s) => `<button class="chip" data-s="${s.id}" aria-pressed="${s.id === state.sector}">${esc(s.n)}<small>${esc(s.d)}</small></button>`).join("");
   try { localStorage.setItem("fp-sel", JSON.stringify({ predio: state.predio, sector: state.sector })); } catch (e) {}
 }
 $("predio").onchange = (e) => { state.predio = e.target.value; drawSel(); if (capturaPendiente()) persistirCaptura(); };
@@ -101,7 +115,7 @@ function persistirCaptura() {
   guardandoCaptura = guardandoCaptura.then(async () => {
     if (!idb) return;
     const items = state.pend.filter((a) => a.sha256).map((a) => ({ sha256: a.sha256, kind: a.kind, nombre: a.file.name || "", mime: a.file.type || "", bytes: a.file.size,
-      duracion_s: a.duracion_s, pico: a.pico, silencio: a.silencio, grabado_en_app: a.grabado_en_app, texto_en_vivo: a.texto_en_vivo,
+      duracion_s: a.duracion_s, pico: a.pico, silencio: a.silencio, grabado_en_app: a.grabado_en_app, texto_en_vivo: a.texto_en_vivo, captura: a.captura,
       vivo: (state.transc.find((t) => t.ref === a) || {}).texto || null }));
     const texto = $("texto").value;
     if (!items.length && !texto.trim()) await tx(["ajustes"], "readwrite", (t) => { t.objectStore("ajustes").delete(CAPTURA); });
@@ -116,9 +130,29 @@ function actualizarAvisoCaptura() {
   $("enCurso").hidden = !capturaPendiente();
   $("enCurso").textContent = state.rec ? "Grabando… lo grabado se va guardando en el teléfono." : `Captura en curso guardada en el teléfono (${n} archivo(s)${t ? " y nota" : ""}). Toca «Guardar en el teléfono» para convertirla en registro.`;
 }
-async function addFile(f, kind, extra) {
+/* Contexto de cada archivo en el momento en que entra a la app.
+   Captura directa (dictado, cámara): hora, GPS y precisión de ESE momento, si hay; la falta de GPS nunca impide guardar.
+   Importado (galería, WhatsApp, correo, archivo): NO se le pone el GPS de este momento; se conserva lo que el archivo trae (EXIF). */
+async function contextoCaptura(origen, f) {
+  const ahora = new Date().toISOString();
+  const fresco = f.lastModified && Math.abs(Date.now() - f.lastModified) < 3 * 60000;
+  const directo = origen === "dictado_app" || origen === "camara_app" || ((origen === "camara" || origen === "grabadora") && fresco);
+  const c = { origen, incorporado_en: ahora, contexto: selActual() };
+  if (directo) { const g = gpsAhora(); Object.assign(c, { capturado_en: ahora, gps: g.pos, gps_estado: g.estado, canal: origen.startsWith("camara") ? "camara" : "microfono" }); }
+  else {
+    Object.assign(c, { importado: true, gps: null, gps_estado: "importado: no se le asigna el GPS del momento de incorporarlo" });
+    if (f.lastModified) c.fecha_archivo = new Date(f.lastModified).toISOString();
+    c.canal = /(^|[-_])WA\d{3,}/i.test(f.name || "") ? "whatsapp" : origen === "camara" ? "camara (archivo no recién tomado)" : origen;
+  }
+  c.original_de_camara = directo && c.canal === "camara" && origen === "camara";
+  if (/jpe?g/i.test(f.type || "") || /\.jpe?g$/i.test(f.name || "")) { try { const x = FPExif.leerExif(await f.slice(0, 262144).arrayBuffer()); if (x) c.exif = x; } catch (e) {} }
+  return c;
+}
+async function addFile(f, kind, extra, origen) {
   if (!f || !f.size) return;
-  const a = { file: f, kind, url: URL.createObjectURL(f), ...(extra || {}) }; state.pend.push(a); drawPend();
+  const a = { file: f, kind, url: URL.createObjectURL(f), ...(extra || {}) };
+  if (!a.captura) a.captura = await contextoCaptura(origen || "archivo", f);
+  state.pend.push(a); drawPend();
   // el original queda en la base apenas se captura, direccionado por su huella
   a.sha256 = await sha(f);
   await tx(["originales"], "readwrite", (t) => { t.objectStore("originales").put({ sha256: a.sha256, blob: new Blob([f], { type: f.type || "" }), bytes: f.size, mime: f.type || "", creado: new Date().toISOString(), origen: "captura en curso" }); });
@@ -134,7 +168,7 @@ async function recuperarCaptura() {
     for (const it of c.items || []) {
       const b = await getOrig(it.sha256); if (!b) { falt++; continue; }
       const f = new File([b.blob], it.nombre || "archivo", { type: it.mime || b.mime || "" });
-      const a = { file: f, kind: it.kind, url: URL.createObjectURL(f), sha256: it.sha256, duracion_s: it.duracion_s, pico: it.pico, silencio: it.silencio, grabado_en_app: it.grabado_en_app, texto_en_vivo: it.texto_en_vivo };
+      const a = { file: f, kind: it.kind, url: URL.createObjectURL(f), sha256: it.sha256, duracion_s: it.duracion_s, pico: it.pico, silencio: it.silencio, grabado_en_app: it.grabado_en_app, texto_en_vivo: it.texto_en_vivo, captura: it.captura };
       state.pend.push(a); if (it.vivo) state.transc.push({ texto: it.vivo, motor: "reconocimiento de voz del teléfono (es-CL, en vivo)", ref: a }); n++;
     }
   }
@@ -143,15 +177,21 @@ async function recuperarCaptura() {
     const type = g.mime || g.blob.type || "audio/webm";
     const f = new File([g.blob], "dictado-interrumpido-" + (g.inicio || "").replace(/[:.]/g, "-") + "." + ext(type), { type });
     await tx(["ajustes"], "readwrite", (t) => { t.objectStore("ajustes").delete(GRAB); });
-    await addFile(f, "audio", { ...(await analizarAudio(f)), grabado_en_app: true, interrumpido: true }); n++;
+    await addFile(f, "audio", { ...(await analizarAudio(f)), grabado_en_app: true, interrumpido: true, ...(g.captura ? { captura: g.captura } : {}) }, "dictado_app"); n++;
   }
   drawPend(); await persistirCaptura();
   if (n || c?.texto) $("msg").innerHTML = `<span class="ok">Se recuperó una captura sin guardar</span> (${n} archivo(s)${c?.texto ? " y la nota" : ""}${g ? ", incluida una grabación interrumpida" : ""}). Revísala y toca «Guardar en el teléfono».${falt ? ` <span class="err">${falt} archivo(s) no se encontraron.</span>` : ""}`;
 }
+function ctxTxt(c) {
+  if (!c) return "";
+  const lug = c.contexto ? esc(c.contexto.sector.id === "predio" ? c.contexto.predio.nombre.replace(" (sintético)", "") : c.contexto.sector.n) : "";
+  const g = c.importado ? (c.exif?.gps ? "importada · GPS del archivo" : "importada · sin GPS") : c.gps ? `📍 ±${c.gps.precision_m} m` : "sin GPS";
+  return `${lug} · ${g}`;
+}
 function drawPend() {
   const a = state.pend.map((a, i) => a.kind === "foto"
-    ? `<figure><img src="${a.url}" alt="Foto ${i + 1}"><figcaption>${fmtB(a.file.size)} · <a href="#" data-q="${i}">quitar</a></figcaption></figure>`
-    : `<figure class="aud"><audio controls src="${a.url}"></audio><figcaption>Audio ${a.duracion_s ? mmss(a.duracion_s) + " · " : ""}${fmtB(a.file.size)}${a.silencio ? ' · <b style="color:var(--bad)">parece silencio</b>' : ""}${a.interrumpido ? " · <b>recuperado de una grabación interrumpida</b>" : ""} · <a href="#" data-q="${i}">quitar</a></figcaption></figure>`).join("");
+    ? `<figure><img src="${a.url}" alt="Foto ${i + 1}"><figcaption>${fmtB(a.file.size)} · ${ctxTxt(a.captura)} · <a href="#" data-q="${i}">quitar</a></figcaption></figure>`
+    : `<figure class="aud"><audio controls src="${a.url}"></audio><figcaption>Audio ${a.duracion_s ? mmss(a.duracion_s) + " · " : ""}${fmtB(a.file.size)} · ${ctxTxt(a.captura)}${a.silencio ? ' · <b style="color:var(--bad)">parece silencio</b>' : ""}${a.interrumpido ? " · <b>recuperado de una grabación interrumpida</b>" : ""} · <a href="#" data-q="${i}">quitar</a></figcaption></figure>`).join("");
   const t = state.transc.map((t) => `<div class="capa"><span class="note">Texto en vivo (lectura automática, no es el original):</span><br>${esc(t.texto)}</div>`).join("");
   $("adjuntos").innerHTML = a + t;
 }
@@ -160,8 +200,8 @@ $("adjuntos").onclick = (e) => {
   const a = state.pend.splice(+q.dataset.q, 1)[0]; URL.revokeObjectURL(a.url);
   if (a.kind === "audio") state.transc = state.transc.filter((t) => t.ref !== a); drawPend(); persistirCaptura();
 };
-for (const [id, k] of [["fAudio", "audio"], ["fAudio2", "audio"], ["fFoto", "foto"], ["fFoto2", "foto"]])
-  $(id).onchange = async (e) => { const fs = [...e.target.files]; e.target.value = ""; for (const f of fs) await addFile(f, k, k === "audio" ? await analizarAudio(f) : null); };
+for (const [id, k, origen] of [["fAudio", "audio", "grabadora"], ["fAudio2", "audio", "archivo"], ["fFoto", "foto", "camara"], ["fFoto2", "foto", "galeria"], ["fRecibido", "foto", "recibido"]])
+  $(id).onchange = async (e) => { const fs = [...e.target.files]; e.target.value = ""; for (const f of fs) await addFile(f, k, k === "audio" ? await analizarAudio(f) : null, origen); };
 function limpiar() { state.pend.forEach((a) => URL.revokeObjectURL(a.url)); state.pend = []; state.transc = []; $("texto").value = ""; drawPend(); return persistirCaptura(); }
 $("limpiar").onclick = () => {
   if (!capturaPendiente()) return;
@@ -196,11 +236,12 @@ async function iniciarDictado() {
   catch (e) { $("msg").innerHTML = `<span class="err">No se pudo usar el micrófono (${esc(e.name || e.message)}). Revisa el permiso del micrófono para esta app.</span>`; return; }
   const mime = mimeAudio(); const rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 64000 } : undefined);
   const r = { stream, rec, chunks: [], t0: Date.now(), finales: [], parcial: "", srErr: null, sr: null, activo: true };
+  r.captura = { origen: "dictado_app", canal: "microfono", capturado_en: new Date().toISOString(), contexto: selActual(), ...(() => { const g = gpsAhora(); return { gps: g.pos, gps_estado: g.estado }; })() };
   rec.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
   rec.start(1000);
   // guardado parcial de la grabación cada 3 s y al salir de la app: si se corta, se rescata al reabrir
   const inicio = new Date().toISOString();
-  r.flush = () => r.chunks.length && idb ? setAj(GRAB, { blob: new Blob(r.chunks, { type: rec.mimeType || "audio/webm" }), mime: rec.mimeType, inicio, guardado: new Date().toISOString() }).catch(() => {}) : Promise.resolve();
+  r.flush = () => r.chunks.length && idb ? setAj(GRAB, { blob: new Blob(r.chunks, { type: rec.mimeType || "audio/webm" }), mime: rec.mimeType, inicio, captura: r.captura, guardado: new Date().toISOString() }).catch(() => {}) : Promise.resolve();
   r.tFlush = setInterval(r.flush, 3000);
   // medidor de nivel: si se mueve, el micrófono está entregando sonido a la grabación
   try {
@@ -251,7 +292,9 @@ async function detenerDictado() {
   const blob = new File([new Blob(r.chunks, { type })], "dictado-" + new Date().toISOString().replace(/[:.]/g, "-") + "." + ext(type), { type });
   if (!blob.size) { $("msg").innerHTML = '<span class="err">La grabación quedó vacía. Prueba «Grabadora del sistema».</span>'; return; }
   const info = await analizarAudio(blob); info.duracion_s = info.duracion_s || Math.round((Date.now() - r.t0) / 100) / 10;
-  await addFile(blob, "audio", { ...info, grabado_en_app: true });
+  const cap = { ...r.captura, incorporado_en: new Date().toISOString(), termino_en: new Date().toISOString() };
+  if (!cap.gps) { const g = gpsAhora(); if (g.pos) Object.assign(cap, { gps: g.pos, gps_estado: "ok (al terminar el dictado)" }); }
+  await addFile(blob, "audio", { ...info, grabado_en_app: true, captura: cap }, "dictado_app");
   await tx(["ajustes"], "readwrite", (t) => { t.objectStore("ajustes").delete(GRAB); }); // ya quedó como audio completo
   const texto = r.finales.join(" ").trim();
   const vivo = !$("optVivo").checked ? { estado: "apagado" } : texto ? { estado: "ok" } : { estado: "sin texto", error: r.srErr || (r.srInicio ? "no-speech" : "no inició") };
@@ -280,7 +323,7 @@ $("camTomar").onclick = async () => {
   const track = state.cam?.getVideoTracks()[0]; if (!track) return; let blob = null;
   try { if (window.ImageCapture) blob = await new ImageCapture(track).takePhoto(); } catch (e) {}
   if (!blob) { const v = $("camVideo"), c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext("2d").drawImage(v, 0, 0); blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.92)); }
-  await addFile(new File([blob], "foto-" + Date.now() + ".jpg", { type: blob.type || "image/jpeg" }), "foto");
+  await addFile(new File([blob], "foto-" + Date.now() + ".jpg", { type: blob.type || "image/jpeg" }), "foto", null, "camara_app");
   $("camMsg").textContent = "Foto agregada (" + fmtB(blob.size) + "). Puedes tomar otra o cerrar.";
 };
 
@@ -294,6 +337,14 @@ function iniciarGps() {
     (p) => { geo.pos = { lat: +p.coords.latitude.toFixed(6), lon: +p.coords.longitude.toFixed(6), precision_m: Math.round(p.coords.accuracy), ts: new Date(p.timestamp).toISOString() }; geo.error = null; },
     (e) => { geo.error = e.code === 1 ? "permiso de ubicación denegado" : e.code === 2 ? "GPS sin posición (¿ubicación del teléfono apagada?)" : "GPS sin posición todavía"; if (e.code === 1) { navigator.geolocation.clearWatch(geo.watch); geo.watch = null; } },
     { enableHighAccuracy: true, maximumAge: 120000, timeout: 60000 });
+}
+/* Posición del momento, sin esperar: si no hay una lectura reciente (≤2 min) queda «sin GPS» y se guarda igual. */
+function gpsAhora() {
+  if (!$("optGps").checked) return { pos: null, estado: "apagado" };
+  if (!navigator.geolocation) return { pos: null, estado: "este navegador no da ubicación" };
+  iniciarGps();
+  if (geo.pos && Date.now() - Date.parse(geo.pos.ts) <= 120000) return { pos: { lat: geo.pos.lat, lon: geo.pos.lon, precision_m: geo.pos.precision_m, leida_en: geo.pos.ts, antiguedad_s: Math.round((Date.now() - Date.parse(geo.pos.ts)) / 1000) }, estado: "ok" };
+  return { pos: null, estado: geo.error || "GPS sin posición todavía" };
 }
 function detenerGps() { if (geo.watch !== null) { navigator.geolocation.clearWatch(geo.watch); geo.watch = null; } }
 $("optGps").onchange = () => { if ($("optGps").checked) iniciarGps(); else detenerGps(); };
@@ -316,19 +367,22 @@ async function guardarRegistro() {
   if (!texto.trim() && !state.pend.length) { $("msg").textContent = "Dicta, toma una foto o escribe algo antes de guardar."; return false; }
   $("guardar").disabled = true; $("msg").textContent = "Guardando…";
   try {
-    const p = PREDIOS.find((p) => p.id === state.predio), s = p.sectores.find((s) => s.id === state.sector);
+    const sel = selActual();
     const archivos = [], blobs = [];
     for (const a of state.pend) {
       const f = a.file, h = await sha(f);
-      archivos.push({ sha256: h, tipo: a.kind, mime: f.type || "", nombre: f.name || "", bytes: f.size, ...(a.duracion_s ? { duracion_s: a.duracion_s } : {}), ...(a.grabado_en_app ? { grabado_en_app: true } : {}) });
+      archivos.push({ sha256: h, tipo: a.kind, mime: f.type || "", nombre: f.name || "", bytes: f.size, ...(a.duracion_s ? { duracion_s: a.duracion_s } : {}), ...(a.grabado_en_app ? { grabado_en_app: true } : {}), ...(a.captura ? { captura: a.captura } : {}) });
       blobs.push({ sha256: h, blob: new Blob([f], { type: f.type || "" }), bytes: f.size, mime: f.type || "", creado: new Date().toISOString() });
     }
-    const ahora = new Date().toISOString(), id = uid(); const g = await gps();
+    const ahora = new Date().toISOString(), id = uid(); const g = texto.trim() ? gpsAhora() : null;
+    // GPS por archivo (archivos[i].captura) y por nota escrita (texto_captura); ya no hay un GPS único del registro
     const reg = {
-      esquema: "fitopulso-captura/registro-v1", id, rev: 1, creado: ahora, modificado: ahora, dispositivo,
-      predio: { id: p.id, nombre: p.nombre }, sector: { id: s.id, n: s.n, d: s.d }, ubicacion: g.ubicacion,
-      captura: { gps: g.estado, texto_en_vivo: state.pend.filter((a) => a.texto_en_vivo).map((a) => a.texto_en_vivo), app: VERSION },
-      original: { texto, sha256_texto: await shaTxt(texto), archivos },
+      esquema: "fitopulso-captura/registro-v1", extension: "contexto-por-archivo-v2", id, rev: 1, creado: ahora, modificado: ahora, dispositivo,
+      predio: sel.predio, sector: sel.sector, ubicacion: null,
+      ...(FICHA ? { ficha: { sha256: FICHA.sha256, generada: FICHA.generada || null } } : {}),
+      captura: { gps: "por archivo", texto_en_vivo: state.pend.filter((a) => a.texto_en_vivo).map((a) => a.texto_en_vivo), app: VERSION },
+      original: { texto, sha256_texto: await shaTxt(texto), archivos,
+        ...(g ? { texto_captura: { origen: "nota_escrita", capturado_en: ahora, contexto: sel, gps: g.pos, gps_estado: g.estado } } : {}) },
       transcripciones: [], lecturas: [], revisiones: [], sync: {}
     };
     for (const t of state.transc) {
@@ -345,12 +399,18 @@ async function guardarRegistro() {
     // borrador inmediato y sin conexión (lectura por reglas)
     await generarLectura(id);
     await limpiar();
-    $("msg").innerHTML = `<span class="ok">Guardado y verificado en el teléfono</span> · ${archivos.length} archivo(s) · ${reg.ubicacion ? "con GPS (±" + reg.ubicacion.precision_m + " m)" : '<span style="color:var(--soil)">sin GPS: ' + esc(g.estado) + "</span>"}. ${reg.lecturas?.length || baseTexto(reg).trim() ? "Borrador listo en «Registros»." : "Transcribe el audio para tener borrador."}`;
+    $("msg").innerHTML = `<span class="ok">Guardado y verificado en el teléfono</span> · ${archivos.length} archivo(s) · ${resumenGps(reg)}. ${reg.lecturas?.length || baseTexto(reg).trim() ? "Borrador listo en «Registros»." : "Transcribe el audio para tener borrador."}`;
     render(); return true;
   } catch (e) { $("msg").innerHTML = `<span class="err">No se pudo guardar: ${esc(e.message || e)}. Lo capturado sigue en pantalla y guardado como captura en curso.</span>`; return false; }
   finally { $("guardar").disabled = false; }
 }
 
+function resumenGps(r) {
+  const cs = [...r.original.archivos.map((a) => a.captura), r.original.texto_captura].filter(Boolean);
+  if (!cs.length) return r.ubicacion ? "GPS del registro" : "sin GPS";
+  const con = cs.filter((c) => c.gps).length, imp = cs.filter((c) => c.importado).length, sin = cs.length - con - imp;
+  return [con ? `${con} con GPS` : "", sin ? `<span style="color:var(--soil)">${sin} sin GPS</span>` : "", imp ? `${imp} importado(s) sin GPS de incorporación` : ""].filter(Boolean).join(" · ");
+}
 /* ================= borrador por reglas (sin conexión) =================
    Fuentes de un registro: la nota escrita y, por cada audio, su transcripción más reciente. Todas entran al borrador. */
 function fuentes(r) {
@@ -395,7 +455,7 @@ async function render() {
     const [t, c] = estado(r); const a = r.original.archivos; const nA = a.filter((x) => x.tipo === "audio").length, nF = a.length - nA;
     const txt = baseTexto(r) || "(solo audio, sin texto)";
     return `<article class="rec"><h3><span>${esc(r.predio.nombre.replace(" (sintético)", ""))} · ${esc(r.sector.n)}</span><span class="st ${c}">${t}</span></h3>
-      <div class="note">${fecha(r.creado)} · ${nA} audio · ${nF} foto(s)${r.ubicacion ? " · GPS" : ""} · ${respaldado(r) ? "respaldado" : "<b>sin respaldo</b>"}</div>
+      <div class="note">${fecha(r.creado)} · ${nA} audio · ${nF} foto(s) · ${resumenGps(r)} · ${respaldado(r) ? "respaldado" : "<b>sin respaldo</b>"}</div>
       <div class="q">${esc(txt.slice(0, 140))}${txt.length > 140 ? "…" : ""}</div>
       <div class="row"><button class="b" data-open="${r.id}">${r.lecturas.length ? "Revisar borrador" : "Ver original"}</button></div></article>`;
   }).join("");
@@ -431,20 +491,20 @@ async function openReg(id) {
   for (const a of r.original.archivos) {
     const b = await getOrig(a.sha256); if (!b) { fotos += `<div class="err">Falta el archivo ${a.sha256.slice(0, 10)}…</div>`; continue; }
     const u = URL.createObjectURL(b.blob); urls.push(u);
-    if (a.tipo === "foto") { fotos += `<figure><img src="${u}" alt="Foto original"><figcaption class="mono">${a.sha256.slice(0, 10)}… ${fmtB(a.bytes)}</figcaption></figure>`; continue; }
+    if (a.tipo === "foto") { fotos += `<figure><img src="${u}" alt="Foto original"><figcaption class="mono">${a.sha256.slice(0, 10)}… ${fmtB(a.bytes)} · ${ctxTxt(a.captura)}</figcaption></figure>`; continue; }
     const n = auds.indexOf(a) + 1; const ts = r.transcripciones.filter((t) => t.audio_sha256 === a.sha256 || (!t.audio_sha256 && n === 1)); const ult = ts[ts.length - 1];
     audios += `<div class="item"><b>Audio ${n}${auds.length > 1 ? " de " + auds.length : ""}</b><audio controls src="${u}"></audio>
-      <div class="mono">${a.duracion_s ? mmss(a.duracion_s) + " · " : ""}${a.sha256.slice(0, 10)}… ${fmtB(a.bytes)}</div>
+      <div class="mono">${a.duracion_s ? mmss(a.duracion_s) + " · " : ""}${a.sha256.slice(0, 10)}… ${fmtB(a.bytes)} · ${ctxTxt(a.captura)}</div>
       ${ts.map((t) => `<div class="capa"><span class="note">${esc(t.motor)}:</span><br>${esc(t.texto)}</div>`).join("") || '<div class="warn">Sin transcribir: no entra al borrador.</div>'}
       <details class="more"${ult ? "" : " open"}><summary>${ult ? "Corregir transcripción" : "Escribir lo que dice el audio"}</summary><textarea data-transc="${a.sha256}">${esc(ult ? ult.texto : "")}</textarea><button class="b" data-gtransc="${a.sha256}">Guardar como capa nueva</button></details></div>`;
   }
   const lec = r.lecturas.length ? r.lecturas[r.lecturas.length - 1] : null;
   const cur = r.revisiones.length ? r.revisiones[r.revisiones.length - 1] : lec;
-  const items = cur ? cur.items : []; const sectores = PREDIOS.find((p) => p.id === r.predio.id).sectores;
+  const items = cur ? cur.items : []; const pr = PREDIOS.find((p) => p.id === r.predio.id); const sectores = pr ? sectoresDe(pr) : [r.sector]; // registros antiguos (otra ficha o demostración) se abren igual
   const cap = r.captura || {}; const vivo = (cap.texto_en_vivo || []).map((v) => v.estado === "ok" ? "ok" : v.estado === "apagado" ? "apagado" : srTexto(v.error));
   const dudasG = lec ? (lec.dudas_generales || (lec.sector_distinto ? [`El dictado menciona ${lec.sector_mencionado}, pero se guardó en ${r.sector.n}.`] : [])) : [];
   $("dlgIn").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h2>${esc(r.sector.n)} · ${esc(r.predio.nombre)}</h2><button class="b" id="cerrar">Cerrar</button></div>
-    <div class="note">${fecha(r.creado)} · ${estado(r)[0]} · ${r.ubicacion ? `GPS ${r.ubicacion.lat}, ${r.ubicacion.lon} (±${r.ubicacion.precision_m} m)` : "sin GPS" + (cap.gps ? ": " + esc(cap.gps) : "")}${vivo.length ? " · texto en vivo: " + esc([...new Set(vivo)].join("; ")) : ""}</div>
+    <div class="note">${fecha(r.creado)} · ${estado(r)[0]} · ${r.ubicacion ? `GPS del registro ${r.ubicacion.lat}, ${r.ubicacion.lon} (±${r.ubicacion.precision_m} m)` : resumenGps(r)}${vivo.length ? " · texto en vivo: " + esc([...new Set(vivo)].join("; ")) : ""}</div>
     <h3 style="margin:0">Original (no se modifica)</h3>
     ${r.original.texto.trim() ? `<div class="note">Nota escrita</div><div class="orig">${esc(r.original.texto)}</div>` : ""}
     ${fotos ? `<div class="att">${fotos}</div>` : ""}
@@ -499,12 +559,12 @@ async function crearPaquete() {
       files.push({ name: `originales/${a.sha256}.${ext(a.mime, a.nombre)}`, data });
     }
   }
-  const manifiesto = { formato: "fitopulso-paquete-v1", app: "FitoPulso Captura " + VERSION, creado: new Date().toISOString(), dispositivo, registros: regs.map((r) => ({ id: r.id, rev: r.rev })), originales: [...vistos], datos: "sintéticos (demostración PFM-1)" };
+  const manifiesto = { formato: "fitopulso-paquete-v1", app: "FitoPulso Captura " + VERSION, creado: new Date().toISOString(), dispositivo, registros: regs.map((r) => ({ id: r.id, rev: r.rev })), originales: [...vistos], datos: FICHA ? "captura con ficha de predios reales" : "demostración (predios sintéticos)", ...(FICHA ? { ficha: { sha256: FICHA.sha256, generada: FICHA.generada || null } } : {}) };
   files.unshift({ name: "manifiesto.json", data: enc.encode(JSON.stringify(manifiesto, null, 1)) });
   files.push({ name: "diagnostico.txt", data: enc.encode(await textoDiagnostico()) });
   let sums = ""; for (const f of files) sums += (await sha(f.data)) + "  " + f.name + "\n";
   files.push({ name: "SHA256SUMS", data: enc.encode(sums) });
-  files.push({ name: "LEEME.txt", data: enc.encode("Paquete de respaldo de FitoPulso Captura (datos sintéticos).\nVerificar en Linux/Mac: sha256sum -c SHA256SUMS\nVerificar en Windows (PowerShell): Get-FileHash -Algorithm SHA256 <archivo>\nCada original se llama como su huella SHA-256.\nPara recuperar: abrir la app → Respaldo y recuperación → Recuperar desde paquete.\n") });
+  files.push({ name: "LEEME.txt", data: enc.encode("Paquete de respaldo de FitoPulso Captura.\nVerificar en Linux/Mac: sha256sum -c SHA256SUMS\nVerificar en Windows (PowerShell): Get-FileHash -Algorithm SHA256 <archivo>\nCada original se llama como su huella SHA-256.\nPara recuperar: abrir la app → Respaldo y recuperación → Recuperar desde paquete.\n") });
   const zip = FPZip.crearZip(files);
   const nombre = `fitopulso-respaldo-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.zip`;
   return { zip, nombre, regs, nOrig: vistos.size };
@@ -786,6 +846,19 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (recargado || state.rec || !habiaControl) return; recargado = true; location.reload(); });
 }
 
+/* ================= ficha de predios (identidades canónicas, solo en el teléfono) ================= */
+$("fFicha").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const txt = await f.text(); const j = JSON.parse(txt);
+    if (j.formato !== "fitopulso-ficha-v1" || !Array.isArray(j.predios) || !j.predios.length) throw new Error("no es una ficha de FitoPulso (formato fitopulso-ficha-v1)");
+    for (const p of j.predios) { if (!p.id || !p.nombre || !Array.isArray(p.sectores)) throw new Error("predio incompleto en la ficha"); for (const s of p.sectores) if (!s.id || !s.n) throw new Error("sector incompleto en " + p.nombre); }
+    const ficha = { formato: j.formato, generada: j.generada || null, origen: j.origen || null, predios: j.predios.map((p) => ({ id: p.id, nombre: p.nombre, org_id: p.org_id || null, sectores: p.sectores.map((s) => ({ id: s.id, n: s.n, d: s.d || "" })) })), sha256: await shaTxt(txt), cargada: new Date().toISOString(), archivo: f.name };
+    await setAj("ficha", ficha); usarFicha(ficha); state.predio = ficha.predios[0].id; state.sector = TODO.id; drawSel();
+    $("fichaMsg").innerHTML = `<span class="ok">Ficha cargada:</span> ${ficha.predios.length} predio(s). Los registros anteriores no cambian.`;
+  } catch (err) { $("fichaMsg").innerHTML = `<span class="err">No se cargó la ficha: ${esc(err.message || err)}. Se siguen usando los predios anteriores.</span>`; }
+};
+
 /* ================= inicio ================= */
 $("ver").textContent = VERSION;
 drawSel(); net();
@@ -793,9 +866,10 @@ openDB().then(async (d) => {
   idb = d;
   dispositivo = await getAj("dispositivo", null); if (!dispositivo) { dispositivo = "tel-" + uid().slice(0, 8); await setAj("dispositivo", dispositivo); }
   $("srvUrl").value = await getAj("servidor", "");
+  usarFicha(await getAj("ficha", null)); drawSel();
   await recuperarCaptura(); actualizarAvisoCaptura(); await ajustarVivo();
   render(); net().then(autoSync); avisoProteccion(); iniciarGps();
   try { navigator.storage?.persist?.(); } catch (e) {}
 }).catch((e) => { $("fatal").hidden = false; $("fatal").textContent = "Este navegador no permite guardar datos aquí (" + (e?.message || e) + "). No uses esta vista para capturar."; $("guardar").disabled = true; });
-window.__fp = { allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura };
+window.__fp = { ficha: () => FICHA, allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura };
 })();

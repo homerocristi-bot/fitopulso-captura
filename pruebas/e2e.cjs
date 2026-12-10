@@ -108,7 +108,9 @@ function jpeg(file, color) { execFileSync("python3", ["-c", `from PIL import Ima
     const itM = r3.lecturas[0].items.find((i) => /mejorar los brotes/.test(i.texto)), itE = r3.lecturas[0].items.find((i) => /eliminar brotes/.test(i.texto));
     check(itM && itM.labor === "desbrote" && itM.duda && /«mejorar»/.test(itM.motivo_duda), "«mejorar los brotes» → propone desbrote y marca la duda del verbo", itM && itM.motivo_duda);
     check(itE && itE.labor === "desbrote" && !itE.duda, "«eliminar brotes» → desbrote sin duda");
-    check(r1.ubicacion && Math.abs(r1.ubicacion.lat + 34.3812) < 1e-4, "GPS guardado", JSON.stringify(r1.ubicacion));
+    { const cs = [...r1.original.archivos.map((x) => x.captura), r1.original.texto_captura].filter(Boolean);
+      check(r1.ubicacion === null && cs.length > 0 && cs.every((c) => c.gps && Math.abs(c.gps.lat + 34.3812) < 1e-4 && c.gps.precision_m === 8 && c.capturado_en),
+        "GPS, hora y precisión guardados por archivo y por nota (ya no un GPS único del registro)", JSON.stringify(cs.map((c) => c.gps))); }
 
     // ---------- integridad: bytes sacados del navegador y hasheados fuera ----------
     const dump = async () => page.evaluate(async () => {

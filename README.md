@@ -1,11 +1,17 @@
-# FitoPulso Captura (demo PFM-1, tramo 3)
+# FitoPulso Captura
 
 App web instalable (PWA) para capturar en terreno **sin conexión**: dictado con audio original, fotos, nota escrita y GPS,
-por predio y sector, con borrador estructurado para revisar. **Solo datos sintéticos.**
+por predio y sector, con borrador estructurado para revisar.
+
+Este repositorio es público: **no contiene predios ni datos reales**. Los predios reales llegan al teléfono en un archivo de ficha
+(`fitopulso-ficha-v1`, generado desde las identidades canónicas del núcleo) que se carga una vez en la app y queda solo en el teléfono.
 
 ## Qué hace
 - Graba audio directo con el micrófono (MediaRecorder) y, si el teléfono lo permite, muestra texto en vivo. El audio original se guarda siempre.
-- Fotos con la cámara del sistema o dentro de la app.
+- Fotos con la cámara del sistema o dentro de la app, de la galería o recibidas (WhatsApp, correo).
+- Contexto por archivo (2026.12.10-1): cada dictado y foto tomada en la app guarda su hora, GPS y precisión de ese momento y el predio/sector
+  elegido entonces. A una foto importada no se le asigna el GPS del momento de incorporarla; se conserva lo que trae su EXIF.
+  Sin GPS se guarda igual, rotulado «sin GPS».
 - Guarda cada original en IndexedDB direccionado por su huella SHA-256, lo relee y verifica antes de confirmar.
 - Borrador por reglas (cultivo: tomate) hecho en el teléfono, sin conexión; las dudas quedan marcadas. Transcripciones, lecturas y revisiones son capas nuevas: el original no se modifica.
 - Respaldo: paquete .zip con originales intactos, registros y `SHA256SUMS` (verificable con `sha256sum -c`). Recuperación desde paquete con verificación de cada huella; un paquete alterado se rechaza.
@@ -16,5 +22,6 @@ por predio y sector, con borrador estructurado para revisar. **Solo datos sinté
 ```
 python3 -m http.server 8080          # servir la app
 node pruebas/e2e.cjs                 # prueba de extremo a extremo (Playwright + Chromium, micrófono y cámara simulados)
+node pruebas/d2.cjs <dir-version-anterior> [salida]   # ficha, contexto por archivo y actualización sin perder datos
 node pruebas/casos-reales.cjs        # reglas de tomate con los dictados reales transcritos (sin audio ni foto)
 ```
