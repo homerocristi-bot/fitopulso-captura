@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.10-1";
+const VERSION = "2026.12.11-1";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -357,6 +357,44 @@ async function gps() {
   return fresca ? { ubicacion: geo.pos, estado: "ok" } : { ubicacion: null, estado: geo.error || "GPS sin posición todavía" };
 }
 
+/* ================= tocar: un evento operacional de un toque =================
+   Un toque = un registro propio: qué se hizo (acción), cuándo, dónde estaba el teléfono y el predio/sector elegido.
+   No necesita texto ni conexión; la falta de GPS no lo impide. Un toque por error no se borra: se anula con una capa nueva. */
+const ACCIONES_BASE = [{ id: "revise-trampa", n: "Revisé trampa" }];
+function accionesValidas(a) { return Array.isArray(a) ? a.filter((x) => x && x.id && x.n).map((x) => ({ id: String(x.id), n: String(x.n) })).slice(0, 6) : []; }
+const accionesDe = () => (FICHA && FICHA.acciones && FICHA.acciones.length ? FICHA.acciones : ACCIONES_BASE);
+function drawToques() { $("toques").innerHTML = accionesDe().map((a) => `<button class="b" data-toque="${esc(a.id)}">👆 ${esc(a.n)}</button>`).join(""); }
+$("toques").onclick = (e) => { const b = e.target.closest("[data-toque]"); if (b) tocar(b.dataset.toque, b); };
+let ultimoToque = null;
+async function tocar(accionId, btn) {
+  const a = accionesDe().find((x) => x.id === accionId); if (!a || btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const sel = selActual(), ahora = new Date().toISOString(), g = gpsAhora(), id = uid();
+    const evento = { origen: "toque_app", accion_id: a.id, accion: a.n, capturado_en: ahora, contexto: sel, gps: g.pos, gps_estado: g.estado, canal: "toque" };
+    const reg = {
+      esquema: "fitopulso-captura/registro-v1", extension: "contexto-por-archivo-v2", tipo: "evento", id, rev: 1, creado: ahora, modificado: ahora, dispositivo,
+      predio: sel.predio, sector: sel.sector, ubicacion: null,
+      ...(FICHA ? { ficha: { sha256: FICHA.sha256, generada: FICHA.generada || null } } : {}),
+      captura: { gps: "por toque", app: VERSION },
+      original: { texto: "", sha256_texto: await shaTxt(""), archivos: [], evento, sha256_evento: await shaTxt(JSON.stringify(evento)) },
+      transcripciones: [], lecturas: [], revisiones: [], anulaciones: [], sync: {}
+    };
+    await putReg(reg);
+    const chk = await getReg(id); // relectura
+    if (!chk || await shaTxt(JSON.stringify(chk.original.evento)) !== reg.original.sha256_evento) throw new Error("la relectura no coincide");
+    ultimoToque = id;
+    $("toqueMsg").innerHTML = `<span class="ok">Registrado:</span> ${esc(a.n)} · ${ctxTxt(evento)} · ${new Date(ahora).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })} <button class="b" id="deshacerToque">Anular</button>`;
+    $("deshacerToque").onclick = async () => { if (ultimoToque !== id) return; await anularToque(id); $("toqueMsg").innerHTML = `Toque «${esc(a.n)}» anulado (queda anotado, no se borra).`; render(); };
+    render();
+  } catch (e) { $("toqueMsg").innerHTML = `<span class="err">No se registró el toque: ${esc(e.message || e)}</span>`; }
+  finally { btn.disabled = false; }
+}
+async function anularToque(id) {
+  const r = await getReg(id); if (!r || !r.original.evento || (r.anulaciones || []).length) return r;
+  return agregarCapa(id, "anulaciones", { creado: new Date().toISOString(), motivo: "anulado en el teléfono (toque por error)", autor: "asesor (este teléfono)" });
+}
+
 /* ================= guardar: original inmutable + huella + relectura ================= */
 let dispositivo = null;
 $("guardar").onclick = () => guardarRegistro();
@@ -406,7 +444,7 @@ async function guardarRegistro() {
 }
 
 function resumenGps(r) {
-  const cs = [...r.original.archivos.map((a) => a.captura), r.original.texto_captura].filter(Boolean);
+  const cs = [...r.original.archivos.map((a) => a.captura), r.original.texto_captura, r.original.evento].filter(Boolean);
   if (!cs.length) return r.ubicacion ? "GPS del registro" : "sin GPS";
   const con = cs.filter((c) => c.gps).length, imp = cs.filter((c) => c.importado).length, sin = cs.length - con - imp;
   return [con ? `${con} con GPS` : "", sin ? `<span style="color:var(--soil)">${sin} sin GPS</span>` : "", imp ? `${imp} importado(s) sin GPS de incorporación` : ""].filter(Boolean).join(" · ");
@@ -437,6 +475,7 @@ async function generarLectura(id) {
 
 /* ================= lista ================= */
 function estado(r) {
+  if (r.original.evento) return (r.anulaciones || []).length ? ["Toque anulado", "st0"] : ["Toque registrado", "st2"];
   if (r.revisiones.length) return ["Revisado por el asesor", "st2"];
   const sin = audiosSinTexto(r);
   if (r.lecturas.length) return [sin ? `Borrador parcial · ${sin} audio(s) sin transcribir` : "Borrador para revisar", "st1"];
@@ -453,11 +492,11 @@ async function render() {
   $("respaldarBar").textContent = sinResp ? `Respaldar ${sinResp} pendiente(s)` : "Respaldar";
   $("lista").innerHTML = regs.map((r) => {
     const [t, c] = estado(r); const a = r.original.archivos; const nA = a.filter((x) => x.tipo === "audio").length, nF = a.length - nA;
-    const txt = baseTexto(r) || "(solo audio, sin texto)";
+    const txt = r.original.evento ? "👆 " + r.original.evento.accion + " · " + new Date(r.original.evento.capturado_en).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" }) : baseTexto(r) || "(solo audio, sin texto)";
     return `<article class="rec"><h3><span>${esc(r.predio.nombre.replace(" (sintético)", ""))} · ${esc(r.sector.n)}</span><span class="st ${c}">${t}</span></h3>
       <div class="note">${fecha(r.creado)} · ${nA} audio · ${nF} foto(s) · ${resumenGps(r)} · ${respaldado(r) ? "respaldado" : "<b>sin respaldo</b>"}</div>
       <div class="q">${esc(txt.slice(0, 140))}${txt.length > 140 ? "…" : ""}</div>
-      <div class="row"><button class="b" data-open="${r.id}">${r.lecturas.length ? "Revisar borrador" : "Ver original"}</button></div></article>`;
+      <div class="row"><button class="b" data-open="${r.id}">${r.original.evento ? "Ver toque" : r.lecturas.length ? "Revisar borrador" : "Ver original"}</button></div></article>`;
   }).join("");
   storageInfo();
 }
@@ -506,6 +545,7 @@ async function openReg(id) {
   $("dlgIn").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h2>${esc(r.sector.n)} · ${esc(r.predio.nombre)}</h2><button class="b" id="cerrar">Cerrar</button></div>
     <div class="note">${fecha(r.creado)} · ${estado(r)[0]} · ${r.ubicacion ? `GPS del registro ${r.ubicacion.lat}, ${r.ubicacion.lon} (±${r.ubicacion.precision_m} m)` : resumenGps(r)}${vivo.length ? " · texto en vivo: " + esc([...new Set(vivo)].join("; ")) : ""}</div>
     <h3 style="margin:0">Original (no se modifica)</h3>
+    ${r.original.evento ? `<div class="orig">👆 ${esc(r.original.evento.accion)} · ${fecha(r.original.evento.capturado_en)} · ${ctxTxt(r.original.evento)}</div>${(r.anulaciones || []).length ? `<div class="warn">Anulado el ${fecha(r.anulaciones[0].creado)}: ${esc(r.anulaciones[0].motivo)}. El toque original se conserva.</div>` : `<button class="b" id="anularToque">Anular este toque (fue por error)</button>`}` : ""}
     ${r.original.texto.trim() ? `<div class="note">Nota escrita</div><div class="orig">${esc(r.original.texto)}</div>` : ""}
     ${fotos ? `<div class="att">${fotos}</div>` : ""}
     ${audios}
@@ -515,11 +555,12 @@ async function openReg(id) {
     <label for="secConf">Sector confirmado</label><select id="secConf">${sectores.map((s) => `<option ${s.n === (cur.sector_confirmado || r.sector.n) ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select>
     <p class="note">${esc(lec.resumen || "")}</p>
     <div id="items" style="display:flex;flex-direction:column;gap:8px">${items.map((it, i) => itemHTML(it, i)).join("")}</div>
-    <div class="row"><button class="b" id="addIt">Agregar ítem</button><button class="b p" id="gRev">Guardar revisión</button></div>` : `<p class="note">Sin texto todavía: escucha el audio y escribe lo que dice, o transcríbelo con Whisper en el PC desde el paquete de respaldo.</p>`}
+    <div class="row"><button class="b" id="addIt">Agregar ítem</button><button class="b p" id="gRev">Guardar revisión</button></div>` : r.original.evento ? "" : `<p class="note">Sin texto todavía: escucha el audio y escribe lo que dice, o transcríbelo con Whisper en el PC desde el paquete de respaldo.</p>`}
     <div id="dmsg" class="note" role="status"></div>`;
   const dlg = $("dlg"); dlg.showModal();
   const close = () => { dlg.close(); urls.forEach(URL.revokeObjectURL); };
   $("cerrar").onclick = close;
+  if ($("anularToque")) $("anularToque").onclick = async () => { await anularToque(r.id); close(); render(); openReg(r.id); };
   $("dlgIn").querySelectorAll("[data-gtransc]").forEach((b) => b.onclick = async () => {
     const h = b.dataset.gtransc; const t = $("dlgIn").querySelector(`[data-transc="${h}"]`).value.trim(); if (!t) return;
     await agregarCapa(r.id, "transcripciones", { texto: t, sha256: await shaTxt(t), motor: "transcripción manual del asesor", audio_sha256: h, creado: new Date().toISOString() });
@@ -640,14 +681,14 @@ async function revisarPaquete(blob) {
   }
   return { man, registros, originales, errores };
 }
-/* Une las capas de dos copias del mismo registro (nada se pierde: transcripciones, lecturas y revisiones se suman). */
+/* Une las capas de dos copias del mismo registro (nada se pierde: transcripciones, lecturas, revisiones y anulaciones se suman). */
 function fusionar(ex, r) {
   const clave = (c) => (c.creado || "") + "|" + (c.sha256 || c.motor || c.autor || "");
   let cambio = false; const m = JSON.parse(JSON.stringify(ex));
-  for (const campo of ["transcripciones", "lecturas", "revisiones"]) {
+  for (const campo of ["transcripciones", "lecturas", "revisiones", "anulaciones"]) {
     const ya = new Set((m[campo] || []).map(clave));
     for (const c of r[campo] || []) if (!ya.has(clave(c))) { (m[campo] = m[campo] || []).push(c); cambio = true; }
-    m[campo].sort((a, b) => (a.creado || "").localeCompare(b.creado || ""));
+    if (m[campo]) m[campo].sort((a, b) => (a.creado || "").localeCompare(b.creado || ""));
   }
   if (!cambio) return null;
   m.rev = Math.max(ex.rev || 1, r.rev || 1) + 1; m.modificado = new Date().toISOString(); m.sync = { ...(ex.sync || {}), ...(r.sync || {}) }; return m;
@@ -853,20 +894,20 @@ $("fFicha").onchange = async (e) => {
     const txt = await f.text(); const j = JSON.parse(txt);
     if (j.formato !== "fitopulso-ficha-v1" || !Array.isArray(j.predios) || !j.predios.length) throw new Error("no es una ficha de FitoPulso (formato fitopulso-ficha-v1)");
     for (const p of j.predios) { if (!p.id || !p.nombre || !Array.isArray(p.sectores)) throw new Error("predio incompleto en la ficha"); for (const s of p.sectores) if (!s.id || !s.n) throw new Error("sector incompleto en " + p.nombre); }
-    const ficha = { formato: j.formato, generada: j.generada || null, origen: j.origen || null, predios: j.predios.map((p) => ({ id: p.id, nombre: p.nombre, org_id: p.org_id || null, sectores: p.sectores.map((s) => ({ id: s.id, n: s.n, d: s.d || "" })) })), sha256: await shaTxt(txt), cargada: new Date().toISOString(), archivo: f.name };
-    await setAj("ficha", ficha); usarFicha(ficha); state.predio = ficha.predios[0].id; state.sector = TODO.id; drawSel();
+    const ficha = { formato: j.formato, generada: j.generada || null, origen: j.origen || null, predios: j.predios.map((p) => ({ id: p.id, nombre: p.nombre, org_id: p.org_id || null, sectores: p.sectores.map((s) => ({ id: s.id, n: s.n, d: s.d || "" })) })), acciones: accionesValidas(j.acciones), sha256: await shaTxt(txt), cargada: new Date().toISOString(), archivo: f.name };
+    await setAj("ficha", ficha); usarFicha(ficha); state.predio = ficha.predios[0].id; state.sector = TODO.id; drawSel(); drawToques();
     $("fichaMsg").innerHTML = `<span class="ok">Ficha cargada:</span> ${ficha.predios.length} predio(s). Los registros anteriores no cambian.`;
   } catch (err) { $("fichaMsg").innerHTML = `<span class="err">No se cargó la ficha: ${esc(err.message || err)}. Se siguen usando los predios anteriores.</span>`; }
 };
 
 /* ================= inicio ================= */
 $("ver").textContent = VERSION;
-drawSel(); net();
+drawSel(); drawToques(); net();
 openDB().then(async (d) => {
   idb = d;
   dispositivo = await getAj("dispositivo", null); if (!dispositivo) { dispositivo = "tel-" + uid().slice(0, 8); await setAj("dispositivo", dispositivo); }
   $("srvUrl").value = await getAj("servidor", "");
-  usarFicha(await getAj("ficha", null)); drawSel();
+  usarFicha(await getAj("ficha", null)); drawSel(); drawToques();
   await recuperarCaptura(); actualizarAvisoCaptura(); await ajustarVivo();
   render(); net().then(autoSync); avisoProteccion(); iniciarGps();
   try { navigator.storage?.persist?.(); } catch (e) {}

@@ -12,6 +12,9 @@ Este repositorio es público: **no contiene predios ni datos reales**. Los predi
 - Contexto por archivo (2026.12.10-1): cada dictado y foto tomada en la app guarda su hora, GPS y precisión de ese momento y el predio/sector
   elegido entonces. A una foto importada no se le asigna el GPS del momento de incorporarla; se conserva lo que trae su EXIF.
   Sin GPS se guarda igual, rotulado «sin GPS».
+- Toque (2026.12.11-1): un botón bajo Dictar/Foto («Revisé trampa» por defecto) registra un evento con un toque: acción, hora, GPS y
+  predio/sector elegidos en ese momento, sin texto ni conexión. Un toque por error se anula con una capa nueva (no se borra).
+  La ficha de predios puede traer otras acciones (`acciones: [{id, n}]`, máximo 6).
 - Guarda cada original en IndexedDB direccionado por su huella SHA-256, lo relee y verifica antes de confirmar.
 - Borrador por reglas (cultivo: tomate) hecho en el teléfono, sin conexión; las dudas quedan marcadas. Transcripciones, lecturas y revisiones son capas nuevas: el original no se modifica.
 - Respaldo: paquete .zip con originales intactos, registros y `SHA256SUMS` (verificable con `sha256sum -c`). Recuperación desde paquete con verificación de cada huella; un paquete alterado se rechaza.
@@ -23,5 +26,6 @@ Este repositorio es público: **no contiene predios ni datos reales**. Los predi
 python3 -m http.server 8080          # servir la app
 node pruebas/e2e.cjs                 # prueba de extremo a extremo (Playwright + Chromium, micrófono y cámara simulados)
 node pruebas/d2.cjs <dir-version-anterior> [salida]   # ficha, contexto por archivo y actualización sin perder datos
+node pruebas/toque.cjs <dir-version-anterior> [salida]  # evento de un toque, anulación, sin GPS/señal, respaldo y recuperación
 node pruebas/casos-reales.cjs        # reglas de tomate con los dictados reales transcritos (sin audio ni foto)
 ```
