@@ -18,6 +18,10 @@ Este repositorio es público: **no contiene predios ni datos reales**. Los predi
 - Guarda cada original en IndexedDB direccionado por su huella SHA-256, lo relee y verifica antes de confirmar.
 - Borrador por reglas (cultivo: tomate) hecho en el teléfono, sin conexión; las dudas quedan marcadas. Transcripciones, lecturas y revisiones son capas nuevas: el original no se modifica.
 - Respaldo: paquete .zip con originales intactos, registros y `SHA256SUMS` (verificable con `sha256sum -c`). Recuperación desde paquete con verificación de cada huella; un paquete alterado se rechaza.
+- Respaldo automático cifrado (2026.12.11-2, NG-RES-2): con el teléfono vinculado una vez (enlace `#vincular=…`), los registros nuevos
+  se empaquetan solos, se cifran en el teléfono con el certificado público de respaldos (formato FPC2: RSA-4096 + AES-256 + HMAC)
+  y se suben a un tránsito cuando hay señal; sin señal quedan en cola. El PC del Director los baja, verifica y descifra
+  (`herramientas/descifrar_fpc2.sh`, openssl) y recién entonces se borran del tránsito. La app muestra cuántos ya están verificados en el PC.
 - Sincronización opcional con un servidor que cumple el contrato de `sync.js` (referencia: `servidor/servidor-prueba.mjs`).
 - Transcripción con Whisper local en un PC: `herramientas/transcribir_paquete.py` agrega la transcripción al paquete y la app la reimporta.
 
@@ -27,5 +31,6 @@ python3 -m http.server 8080          # servir la app
 node pruebas/e2e.cjs                 # prueba de extremo a extremo (Playwright + Chromium, micrófono y cámara simulados)
 node pruebas/d2.cjs <dir-version-anterior> [salida]   # ficha, contexto por archivo y actualización sin perder datos
 node pruebas/toque.cjs <dir-version-anterior> [salida]  # evento de un toque, anulación, sin GPS/señal, respaldo y recuperación
+node pruebas/transito.cjs [salida]   # respaldo automático cifrado con clave y tránsito de prueba
 node pruebas/casos-reales.cjs        # reglas de tomate con los dictados reales transcritos (sin audio ni foto)
 ```

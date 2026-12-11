@@ -40,7 +40,7 @@ function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.
     await page.waitForFunction((v) => document.getElementById("ver").textContent !== v, vAnt, { timeout: 20000 });
     const vN = await page.textContent("#ver");
     const desp = await regs();
-    check(vN === "2026.12.11-1" && JSON.stringify(antes) === JSON.stringify(desp), "actualiza desde la versión del teléfono sin cambiar lo guardado", `${vAnt} → ${vN}`);
+    check(vN === "2026.12.11-2" && JSON.stringify(antes) === JSON.stringify(desp), "actualiza desde la versión del teléfono sin cambiar lo guardado", `${vAnt} → ${vN}`);
     const botones = await page.$$eval("#toques [data-toque]", (b) => b.map((x) => x.textContent.trim()));
     check(botones.length === 1 && /Revisé trampa/.test(botones[0]), "aparece el botón «Revisé trampa» bajo Dictar/Foto", botones.join(","));
     // 3. con ficha: un toque en el sector 3

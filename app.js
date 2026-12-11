@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.11-1";
+const VERSION = "2026.12.11-2";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -87,7 +87,7 @@ async function probarRed() {
 async function net() {
   const antes = enLinea; enLinea = await probarRed();
   $("net").textContent = enLinea ? "Con conexión" : "Sin conexión"; $("net").className = "pill " + (enLinea ? "on" : "off");
-  if (enLinea && !antes) autoSync();
+  if (enLinea && !antes) { autoSync(); programarAutoRespaldo(3000); }
   return enLinea;
 }
 addEventListener("online", net); addEventListener("offline", net);
@@ -482,7 +482,8 @@ function estado(r) {
   if (sin) return [`Falta transcribir ${sin} audio(s)`, "st0"];
   return ["Guardado", "st0"];
 }
-const respaldado = (r) => (r.sync?.paquete?.rev || 0) >= r.rev || (r.sync?.servidor?.rev || 0) >= r.rev;
+const respaldado = (r) => (r.sync?.paquete?.rev || 0) >= r.rev || (r.sync?.servidor?.rev || 0) >= r.rev || (r.sync?.transito?.estado === "en_pc" && (r.sync.transito.rev || 0) >= r.rev);
+const enCamino = (r) => !respaldado(r) && (r.sync?.transito?.rev || 0) >= r.rev;
 async function render() {
   let regs = []; try { regs = await allRegs(); } catch (e) { return; }
   regs.sort((a, b) => b.creado.localeCompare(a.creado));
@@ -490,11 +491,12 @@ async function render() {
   $("resumen").textContent = regs.length ? `${regs.length} registro(s) en este teléfono.` : "Aún no hay registros en este teléfono.";
   $("respEstado").innerHTML = !regs.length ? "Nada que respaldar todavía." : sinResp ? `<b style="color:var(--soil)">${sinResp} registro(s) solo existen en este teléfono.</b> Crea un paquete o sincroniza cuando tengas señal.` : '<span class="ok">Todos los registros tienen respaldo fuera del teléfono.</span>';
   $("respaldarBar").textContent = sinResp ? `Respaldar ${sinResp} pendiente(s)` : "Respaldar";
+  mostrarTransito(regs); if (regs.some((r) => (r.sync?.transito?.rev || 0) < r.rev)) programarAutoRespaldo();
   $("lista").innerHTML = regs.map((r) => {
     const [t, c] = estado(r); const a = r.original.archivos; const nA = a.filter((x) => x.tipo === "audio").length, nF = a.length - nA;
     const txt = r.original.evento ? "👆 " + r.original.evento.accion + " · " + new Date(r.original.evento.capturado_en).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" }) : baseTexto(r) || "(solo audio, sin texto)";
     return `<article class="rec"><h3><span>${esc(r.predio.nombre.replace(" (sintético)", ""))} · ${esc(r.sector.n)}</span><span class="st ${c}">${t}</span></h3>
-      <div class="note">${fecha(r.creado)} · ${nA} audio · ${nF} foto(s) · ${resumenGps(r)} · ${respaldado(r) ? "respaldado" : "<b>sin respaldo</b>"}</div>
+      <div class="note">${fecha(r.creado)} · ${nA} audio · ${nF} foto(s) · ${resumenGps(r)} · ${respaldado(r) ? "respaldado" : enCamino(r) ? "cifrado, en camino al PC" : "<b>sin respaldo</b>"}</div>
       <div class="q">${esc(txt.slice(0, 140))}${txt.length > 140 ? "…" : ""}</div>
       <div class="row"><button class="b" data-open="${r.id}">${r.original.evento ? "Ver toque" : r.lecturas.length ? "Revisar borrador" : "Ver original"}</button></div></article>`;
   }).join("");
@@ -587,8 +589,8 @@ function itemHTML(it, i) {
 }
 
 /* ================= paquete de respaldo (.zip) ================= */
-async function crearPaquete() {
-  const regs = await allRegs(); if (!regs.length) throw new Error("no hay registros");
+async function crearPaquete(sel) {
+  const regs = sel || await allRegs(); if (!regs.length) throw new Error("no hay registros");
   const enc = new TextEncoder(), files = [], vistos = new Set();
   for (const r of regs) {
     files.push({ name: `registros/${r.id}.json`, data: enc.encode(JSON.stringify(r, null, 1)) });
@@ -663,6 +665,64 @@ $("respaldarBar").onclick = async () => {
   if (dec === "guardar" && !(await guardarRegistro())) return;
   $("srvMsg").textContent = ""; await sincronizar(url);
 };
+
+/* ================= respaldo automático cifrado (NG-RES-2) =================
+   Con el teléfono vinculado (enlace #vincular=… una sola vez), los registros nuevos o cambiados se empaquetan solos,
+   se verifican, se CIFRAN aquí con el certificado público de respaldos y se suben al tránsito cuando hay internet.
+   Nada sale sin cifrar. El PC del Director los baja, verifica y descifra; solo entonces se borran del tránsito.
+   Si no hay señal quedan en cola dentro del teléfono y se reintenta solo. */
+const LLAVE_T = "transito-llave", COLA_T = "transito-cola";
+let autoT = null, autoCorriendo = false, ultimoEstadoT = 0;
+function programarAutoRespaldo(ms = 20000) { clearTimeout(autoT); autoT = setTimeout(autoRespaldo, ms); }
+async function autoRespaldo() {
+  if (!idb || autoCorriendo || !window.FPTransito) return;
+  const llave = await getAj(LLAVE_T, ""); if (!llave) return;
+  if (capturaPendiente() || state.rec) return programarAutoRespaldo(60000); // no interrumpir una captura
+  autoCorriendo = true;
+  try {
+    let cola = await getAj(COLA_T, []);
+    const enCola = new Set(cola.flatMap((e) => e.regs.map((x) => x.id + ":" + x.rev)));
+    const nuevos = (await allRegs()).filter((r) => (r.sync?.transito?.rev || 0) < r.rev && !enCola.has(r.id + ":" + r.rev));
+    if (nuevos.length) {
+      const { zip, nombre } = await crearPaquete(nuevos);
+      const v = await revisarPaquete(zip); if (v.errores.length) throw new Error("el paquete no pasó su verificación: " + v.errores[0]);
+      const env = await FPTransito.preparar(new Uint8Array(await zip.arrayBuffer()), nombre.replace("respaldo", "auto"));
+      env.regs = nuevos.map((r) => ({ id: r.id, rev: r.rev }));
+      cola.push(env); await setAj(COLA_T, cola);
+      for (const r of nuevos) { const x = await getReg(r.id); x.sync = x.sync || {}; x.sync.transito = { rev: r.rev, grupo: env.grupo, ts: env.creado, estado: "en_cola" }; await putReg(x); }
+    }
+    if (cola.length && await net()) {
+      for (const env of [...cola]) {
+        await FPTransito.subir(llave, env);
+        for (const x of env.regs) { const r = await getReg(x.id); if (r?.sync?.transito?.grupo === env.grupo) { r.sync.transito.estado = "en_transito"; await putReg(r); } }
+        cola = cola.filter((e) => e.grupo !== env.grupo); await setAj(COLA_T, cola);
+      }
+      await setAj("transito-ultimo", { ts: new Date().toISOString(), ok: true });
+    }
+    if (enLinea && Date.now() - ultimoEstadoT > 120000) { ultimoEstadoT = Date.now(); await revisarLlegadaPC(llave); }
+  } catch (e) { await setAj("transito-ultimo", { ts: new Date().toISOString(), ok: false, error: String(e.message || e) }); }
+  finally { autoCorriendo = false; }
+  render();
+}
+/* Pregunta si los envíos ya llegaron y se verificaron en el PC. */
+async function revisarLlegadaPC(llave) {
+  const grupos = new Map();
+  for (const r of await allRegs()) if (r.sync?.transito?.estado === "en_transito") grupos.set(r.sync.transito.grupo, true);
+  for (const g of grupos.keys()) {
+    const e = await FPTransito.estado(llave, g);
+    if (e.estado !== "en_pc") continue;
+    for (const r of await allRegs()) if (r.sync?.transito?.grupo === g) { r.sync.transito.estado = "en_pc"; r.sync.transito.confirmado = e.confirmado; await putReg(r); }
+  }
+}
+async function mostrarTransito(regs) {
+  const box = $("transitoEstado"); if (!box) return;
+  const llave = await getAj(LLAVE_T, "");
+  if (!llave) { box.innerHTML = "Respaldo automático cifrado: <b>no vinculado</b> en este teléfono."; return; }
+  const cola = await getAj(COLA_T, []), u = await getAj("transito-ultimo", null);
+  const camino = regs.filter(enCamino).length, pc = regs.filter((r) => r.sync?.transito?.estado === "en_pc").length;
+  box.innerHTML = `Respaldo automático cifrado: <span class="ok">activo</span> · ${pc} registro(s) ya verificados en el PC · ${camino} en camino` +
+    (cola.length ? ` · ${cola.length} envío(s) esperando señal` : "") + (u ? ` · último intento ${fecha(u.ts)}${u.ok ? "" : ' <span class="err">(' + esc(u.error) + ")</span>"}` : "");
+}
 
 async function revisarPaquete(blob) {
   const files = await FPZip.leerZip(blob); const map = new Map(files.map((f) => [f.name, f.data])); const errores = [];
@@ -909,8 +969,10 @@ openDB().then(async (d) => {
   $("srvUrl").value = await getAj("servidor", "");
   usarFicha(await getAj("ficha", null)); drawSel(); drawToques();
   await recuperarCaptura(); actualizarAvisoCaptura(); await ajustarVivo();
-  render(); net().then(autoSync); avisoProteccion(); iniciarGps();
+  const mv = location.hash.match(/^#vincular=([A-Za-z0-9_-]{20,})$/);
+  if (mv) { await setAj(LLAVE_T, mv[1]); history.replaceState(null, "", location.pathname + location.search); $("respMsg").innerHTML = '<span class="ok">Teléfono vinculado al respaldo automático cifrado.</span>'; }
+  render(); net().then(autoSync); avisoProteccion(); iniciarGps(); setInterval(() => programarAutoRespaldo(1000), 600000);
   try { navigator.storage?.persist?.(); } catch (e) {}
 }).catch((e) => { $("fatal").hidden = false; $("fatal").textContent = "Este navegador no permite guardar datos aquí (" + (e?.message || e) + "). No uses esta vista para capturar."; $("guardar").disabled = true; });
-window.__fp = { ficha: () => FICHA, allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura };
+window.__fp = { autoRespaldo, transitoRevisar: async () => { await revisarLlegadaPC(await getAj(LLAVE_T, "")); render(); }, transitoCola: () => getAj(COLA_T, []), ficha: () => FICHA, allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura };
 })();
