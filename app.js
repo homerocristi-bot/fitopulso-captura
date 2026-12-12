@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.11-2";
+const VERSION = "2026.12.12-1";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -717,6 +717,7 @@ async function revisarLlegadaPC(llave) {
 async function mostrarTransito(regs) {
   const box = $("transitoEstado"); if (!box) return;
   const llave = await getAj(LLAVE_T, "");
+  const vb = $("vincularBtn"); if (vb) vb.hidden = !!llave;
   if (!llave) { box.innerHTML = "Respaldo automático cifrado: <b>no vinculado</b> en este teléfono."; return; }
   const cola = await getAj(COLA_T, []), u = await getAj("transito-ultimo", null);
   const camino = regs.filter(enCamino).length, pc = regs.filter((r) => r.sync?.transito?.estado === "en_pc").length;
@@ -971,6 +972,14 @@ openDB().then(async (d) => {
   await recuperarCaptura(); actualizarAvisoCaptura(); await ajustarVivo();
   const mv = location.hash.match(/^#vincular=([A-Za-z0-9_-]{20,})$/);
   if (mv) { await setAj(LLAVE_T, mv[1]); history.replaceState(null, "", location.pathname + location.search); $("respMsg").innerHTML = '<span class="ok">Teléfono vinculado al respaldo automático cifrado.</span>'; }
+  // Vincular desde dentro de la app instalada (la app de la pantalla de inicio no tiene barra de direcciones): pegar el enlace.
+  $("vincularBtn")?.addEventListener("click", async () => {
+    const t = prompt("Pega aquí el enlace de vinculación que te mandé:") || "";
+    const m = t.trim().match(/(?:#vincular=)?([A-Za-z0-9_-]{20,})\s*$/);
+    if (!m) { $("respMsg").innerHTML = '<span class="err">Ese texto no es un enlace de vinculación. No se cambió nada.</span>'; return; }
+    await setAj(LLAVE_T, m[1]); $("respMsg").innerHTML = '<span class="ok">Teléfono vinculado al respaldo automático cifrado.</span>';
+    render(); programarAutoRespaldo(1500);
+  });
   render(); net().then(autoSync); avisoProteccion(); iniciarGps(); setInterval(() => programarAutoRespaldo(1000), 600000);
   try { navigator.storage?.persist?.(); } catch (e) {}
 }).catch((e) => { $("fatal").hidden = false; $("fatal").textContent = "Este navegador no permite guardar datos aquí (" + (e?.message || e) + "). No uses esta vista para capturar."; $("guardar").disabled = true; });

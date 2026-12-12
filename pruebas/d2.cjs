@@ -69,7 +69,7 @@ function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.
     await page.waitForSelector("#actualizar", { timeout: 20000 }); await page.click("#actualizar");
     await page.waitForFunction((v) => document.getElementById("ver").textContent !== v, vAnt, { timeout: 20000 });
     const vNueva = await page.textContent("#ver");
-    check(vNueva === "2026.12.11-2", "el teléfono pasa a la versión nueva con el botón «Actualizar»", `${vAnt} → ${vNueva}`);
+    check(vNueva === "2026.12.12-1", "el teléfono pasa a la versión nueva con el botón «Actualizar»", `${vAnt} → ${vNueva}`);
     const desp = await page.evaluate(() => window.__fp.allRegs());
     const huellaDesp = sha(JSON.stringify(desp.map((r) => ({ id: r.id, original: r.original, predio: r.predio, sector: r.sector })).sort((a, b) => a.id.localeCompare(b.id))));
     check(huellaAntes === huellaDesp, "los registros anteriores quedan idénticos después de actualizar (originales, predio y sector)");

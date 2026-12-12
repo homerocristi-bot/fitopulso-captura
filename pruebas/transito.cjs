@@ -58,9 +58,13 @@ const envio = (g) => Buffer.concat([...objetos.entries()].filter(([r]) => r.star
     check(/no vinculado/.test(await page.textContent("#transitoEstado")), "sin vincular: no envía nada y lo dice", await page.textContent("#transitoEstado"));
     await guardar("Sintético: trampa sector 1 con 4 polillas.");
     await page.evaluate(() => window.__fp.autoRespaldo()); check(objetos.size === 0 && llamadas === 0, "sin vincular no hay llamadas al tránsito");
+    check(await page.isVisible("#vincularBtn"), "sin vincular aparece el botón «Vincular este teléfono (pegar enlace)»");
+    page.once("dialog", (d) => d.accept("hola, esto no es un enlace")); await page.click("#vincularBtn"); await sleep(300);
+    check(/no es un enlace/.test(await page.textContent("#respMsg")) && /no vinculado/.test(await page.textContent("#transitoEstado")), "pegar un texto cualquiera no vincula y lo dice");
     // vincular por enlace
     await page.goto("about:blank"); await page.goto("http://localhost:8091/#vincular=" + LLAVE); await page.waitForFunction(() => /vinculado/.test(document.getElementById("respMsg").textContent));
     check(!page.url().includes("vincular"), "el enlace de vinculación se borra de la barra de direcciones", page.url());
+    check(!(await page.isVisible("#vincularBtn")), "ya vinculado, el botón se oculta");
     await guardar("Sintético: sector 2 desbrote pendiente.");
     await page.evaluate(() => window.__fp.autoRespaldo());
     const g1 = [...meta.keys()][0]; const b1 = envio(g1);
@@ -99,6 +103,13 @@ const envio = (g) => Buffer.concat([...objetos.entries()].filter(([r]) => r.star
     await page.evaluate(() => window.__fp.autoRespaldo());
     check(rechazadas > 0 && (await page.evaluate(() => window.__fp.transitoCola())).length === 1, "llave revocada: el tránsito rechaza y el envío queda en el teléfono");
     check(/no autorizado/.test(await page.textContent("#transitoEstado")), "el error se muestra al usuario");
+    // app instalada (sin barra de direcciones): vincular pegando el enlace completo en el botón
+    await page.evaluate(() => { const r = indexedDB.open("fitopulso-captura"); return new Promise((ok) => { r.onsuccess = () => { const t = r.result.transaction("ajustes", "readwrite"); t.objectStore("ajustes").delete("transito-llave"); t.oncomplete = ok; }; }); });
+    await page.reload(); await page.waitForFunction(() => window.__fp && /no vinculado/.test(document.getElementById("transitoEstado").textContent));
+    page.once("dialog", (d) => d.accept("https://homerocristi-bot.github.io/fitopulso-captura/#vincular=" + LLAVE)); await page.click("#vincularBtn");
+    await page.waitForFunction(() => /activo/.test(document.getElementById("transitoEstado").textContent), null, { timeout: 15000 });
+    await page.evaluate(() => window.__fp.autoRespaldo());
+    check((await page.evaluate(() => window.__fp.transitoCola())).length === 0 && !(await page.isVisible("#vincularBtn")), "pegando el enlace en el botón queda vinculado y la cola pendiente se envía");
     check(errores.length === 0, "sin errores de JavaScript", errores.join(" | "));
   } catch (e) { check(false, "la prueba terminó", e.stack); }
   await ctx.close(); srv.kill(); tr.close();
