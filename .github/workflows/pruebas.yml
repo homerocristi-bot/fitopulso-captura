@@ -38,14 +38,18 @@ jobs:
       - name: Jornada (sin predio por defecto, aviso de GPS, pantalla de la jornada)
         run: node pruebas/jornada.cjs "$RUNNER_TEMP/jornada"
       - name: Extremo a extremo
+        if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/e2e.cjs
         env:
           PW_CHANNEL: chromium
       - name: Ficha, contexto por archivo y actualización (D2)
+        if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/d2.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/d2"
       - name: Toque «Revisé trampa»
+        if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/toque.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/toque"
       - name: Respaldo automático cifrado (tránsito de prueba)
+        if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/transito.cjs "$RUNNER_TEMP/transito"
       - name: Evidencias si algo falla
         if: failure()
