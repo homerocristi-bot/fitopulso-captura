@@ -160,7 +160,8 @@ function jpeg(file, color) { execFileSync("python3", ["-c", `from PIL import Ima
     // ---------- recuperación: borrar todo e importar ----------
     const abiertos = await page.evaluate(() => { const d = [...document.querySelectorAll("dialog[open]")].map((x) => x.id + ":" + x.textContent.trim().slice(0, 80)); document.querySelectorAll("dialog[open]").forEach((x) => x.close()); return d; });
     if (abiertos.length) console.log("(aviso) diálogo abierto antes de borrar:", abiertos.join(" | "));
-    await page.click("#diag summary"); await page.click("#borrarTodo"); await page.fill("#confBorrar", "BORRAR"); await page.click("#okBorrar");
+    // abrir «Diagnóstico» sin clic: en el Chromium de Actions el propio <details> intercepta el clic en su <summary>
+    await page.evaluate(() => { document.getElementById("diag").open = true; }); await page.click("#borrarTodo"); await page.fill("#confBorrar", "BORRAR"); await page.click("#okBorrar");
     await page.waitForFunction(async () => (await window.__fp.allRegs()).length === 0);
     check(true, "Datos del teléfono borrados (simula pérdida)");
     await page.setInputFiles("#fImport", zipPath);
@@ -301,7 +302,7 @@ dst.close()`]);
     await ctx.setOffline(false);
 
     // ---------- diagnóstico del teléfono ----------
-    if (!(await page.evaluate(() => document.getElementById("diag").open))) await page.click("#diag summary");
+    await page.evaluate(() => { document.getElementById("diag").open = true; });
     await page.click("#autoprueba"); await page.waitForFunction(() => /Huellas locales/.test(document.getElementById("verRes").textContent), null, { timeout: 20000 });
     const diag = await page.textContent("#verRes");
     fs.writeFileSync(path.join(TMP, "diagnostico.txt"), diag);
