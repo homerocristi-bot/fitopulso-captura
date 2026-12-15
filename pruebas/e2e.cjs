@@ -315,7 +315,7 @@ dst.close()`]);
     await page.evaluate(() => window.scrollTo(0, 0)); await page.click(`[data-open="${regs.find((r) => r.original.texto.includes("polilla")).id}"]`); await sleep(400);
     await page.screenshot({ path: path.join(TMP, "ficha.png") });
     check(errores.length === 0, "Sin errores de JavaScript", errores.slice(0, 3).join(" | "));
-  } catch (e) { check(false, "Excepción en la prueba", e.stack.split("\n").slice(0, 3).join(" ") + " · url=" + (() => { try { return page.url(); } catch (_) { return "?"; } })() + " · páginas=" + ctx.pages().length); try { await page.screenshot({ path: path.join(TMP, "error.png"), fullPage: true }); } catch (_) {} }
+  } catch (e) { check(false, "Excepción en la prueba", e.message.split("\n").slice(0, 12).join(" ¦ ") + " · url=" + (() => { try { return page.url(); } catch (_) { return "?"; } })() + " · páginas=" + ctx.pages().length); try { await page.screenshot({ path: path.join(TMP, "error.png"), fullPage: true }); } catch (_) {} }
   await ctx.close(); procs.forEach((p) => p.kill());
   const resumen = `\n${res.length - fallos}/${res.length} pruebas pasaron · ${new Date().toISOString()} · ${URL_APP}\nEvidencias: ${TMP}`;
   console.log(resumen);
