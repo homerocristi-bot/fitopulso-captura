@@ -45,3 +45,13 @@ jobs:
         run: node pruebas/toque.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/toque"
       - name: Respaldo automático cifrado (tránsito de prueba)
         run: node pruebas/transito.cjs "$RUNNER_TEMP/transito"
+      - name: Evidencias si algo falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-pruebas
+          path: |
+            /tmp/fp-e2e-*/**/*.png
+            ${{ runner.temp }}/**/*.png
+          if-no-files-found: ignore
+          retention-days: 7
