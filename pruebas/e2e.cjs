@@ -158,6 +158,8 @@ function jpeg(file, color) { execFileSync("python3", ["-c", `from PIL import Ima
     check(/sin respaldo/.test(await page.textContent("#lista")) === false, "Todos los registros quedan marcados como respaldados");
 
     // ---------- recuperación: borrar todo e importar ----------
+    const abiertos = await page.evaluate(() => { const d = [...document.querySelectorAll("dialog[open]")].map((x) => x.id + ":" + x.textContent.trim().slice(0, 80)); document.querySelectorAll("dialog[open]").forEach((x) => x.close()); return d; });
+    if (abiertos.length) console.log("(aviso) diálogo abierto antes de borrar:", abiertos.join(" | "));
     await page.click("#diag summary"); await page.click("#borrarTodo"); await page.fill("#confBorrar", "BORRAR"); await page.click("#okBorrar");
     await page.waitForFunction(async () => (await window.__fp.allRegs()).length === 0);
     check(true, "Datos del teléfono borrados (simula pérdida)");
