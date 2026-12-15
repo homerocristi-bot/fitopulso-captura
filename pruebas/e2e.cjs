@@ -35,7 +35,7 @@ function jpeg(file, color) { execFileSync("python3", ["-c", `from PIL import Ima
   const tono = path.join(TMP, "tono.wav"); wav(tono);
   const foto1 = path.join(TMP, "foto1.jpg"); jpeg(foto1, [40, 110, 60]);
   const perfil = path.join(TMP, "perfil");
-  const opts = {
+  const opts = { ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}), // en Actions: Chromium completo (el «headless shell» dibuja distinto)
     viewport: { width: 360, height: 780 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: "es-CL",
     permissions: ["microphone", "camera", "geolocation", "clipboard-read", "clipboard-write"], geolocation: { latitude: -34.3812, longitude: -71.1745, accuracy: 8 },
     acceptDownloads: true,
