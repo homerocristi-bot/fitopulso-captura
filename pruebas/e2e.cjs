@@ -311,7 +311,8 @@ dst.close()`]);
 
     // ---------- presentación ----------
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
-    check(sw <= 360, "Sin desplazamiento lateral a 360 px", sw);
+    const anchos = await page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > 360.5 && e.getClientRects().length).slice(0, 6).map((e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (e.className && typeof e.className === "string" ? "." + e.className.split(" ")[0] : "") + "→" + Math.round(e.getBoundingClientRect().right)).join(", "));
+    check(sw <= 360, "Sin desplazamiento lateral a 360 px", sw + (sw > 360 ? " · se salen: " + anchos : ""));
     await page.screenshot({ path: path.join(TMP, "pantalla.png"), fullPage: true });
     await page.evaluate(() => window.scrollTo(0, 0)); await page.click(`[data-open="${regs.find((r) => r.original.texto.includes("polilla")).id}"]`); await sleep(400);
     await page.screenshot({ path: path.join(TMP, "ficha.png") });
