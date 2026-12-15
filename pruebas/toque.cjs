@@ -40,13 +40,13 @@ function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.
     await page.waitForFunction((v) => document.getElementById("ver").textContent !== v, vAnt, { timeout: 20000 });
     const vN = await page.textContent("#ver");
     const desp = await regs();
-    check(vN === "2026.12.12-1" && JSON.stringify(antes) === JSON.stringify(desp), "actualiza desde la versión del teléfono sin cambiar lo guardado", `${vAnt} → ${vN}`);
+    check(vN === require("fs").readFileSync(require("path").join(__dirname, "..", "app.js"), "utf8").match(/VERSION = "([^"]+)"/)[1] && JSON.stringify(antes) === JSON.stringify(desp), "actualiza desde la versión del teléfono sin cambiar lo guardado", `${vAnt} → ${vN}`);
     const botones = await page.$$eval("#toques [data-toque]", (b) => b.map((x) => x.textContent.trim()));
     check(botones.length === 1 && /Revisé trampa/.test(botones[0]), "aparece el botón «Revisé trampa» bajo Dictar/Foto", botones.join(","));
     // 3. con ficha: un toque en el sector 3
     await page.click("text=Predios de este teléfono"); await page.setInputFiles("#fFicha", fFicha);
     await page.waitForFunction(() => /Ficha cargada/.test(document.getElementById("fichaMsg").textContent));
-    await page.waitForTimeout(1500); await page.click('[data-s="sec_prueba-3"]');
+    await page.waitForTimeout(1500); await page.selectOption("#predio", "pred_prueba-1"); await page.click('[data-s="sec_prueba-3"]');
     await page.click('[data-toque="revise-trampa"]');
     await page.waitForFunction(() => /Registrado/.test(document.getElementById("toqueMsg").textContent));
     let rs = await regs(); const t1 = rs.find((r) => r.tipo === "evento");
@@ -79,6 +79,7 @@ function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.
     await page.waitForFunction(() => /Ficha cargada/.test(document.getElementById("fichaMsg").textContent));
     const b2 = await page.$$eval("#toques [data-toque]", (b) => b.map((x) => x.dataset.toque));
     check(JSON.stringify(b2) === '["riego-abierto","riego-cerrado"]', "la ficha puede traer otras acciones (las mal formadas se ignoran)", b2.join(","));
+    await page.selectOption("#predio", "pred_prueba-1"); // la ficha nueva deja el predio sin elegir
     await page.click('[data-toque="riego-abierto"]'); await page.waitForFunction(() => /Abrí riego/.test(document.getElementById("toqueMsg").textContent));
     // 7. respaldo, borrado y recuperación (y volver a importar el mismo paquete)
     const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#exportar")]);

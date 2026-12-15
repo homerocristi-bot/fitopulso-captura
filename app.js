@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.12-1";
+const VERSION = "2026.12.15-1";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -23,7 +23,9 @@ function usarFicha(f) { FICHA = f; PREDIOS = [...(f ? f.predios : PREDIOS_DEMO),
 const sectoresDe = (p) => [TODO, ...((p && p.sectores) || [])];
 /* Predio y sector elegidos en pantalla en este momento (el dictado puede cambiarlos después, al leerlo). */
 function selActual() {
-  const p = PREDIOS.find((x) => x.id === state.predio) || PREDIOS[0]; const s = sectoresDe(p).find((x) => x.id === state.sector) || TODO;
+  const p = PREDIOS.find((x) => x.id === state.predio);
+  if (!p) return { predio: { id: "", nombre: "(predio sin elegir)" }, sector: { id: TODO.id, n: TODO.n, d: "" } };
+  const s = sectoresDe(p).find((x) => x.id === state.sector) || TODO;
   return { predio: { id: p.id, nombre: p.nombre, ...(FICHA && p.id !== "otro" ? { canonico: true } : {}) }, sector: { id: s.id, n: s.n, d: s.d || "" } };
 }
 const { CATS, LABORES } = FPReglas; // reglas de tomate en reglas.js (comparten pruebas con Node)
@@ -40,8 +42,11 @@ const mmss = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padSta
 const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/mpeg": "mp3", "audio/wav": "wav", "audio/amr": "amr", "audio/3gpp": "3gp", "video/mp4": "mp4", "video/webm": "webm" };
 const ext = (type, name) => EXT[(type || "").split(";")[0]] || ((name || "").match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toLowerCase()) || "bin";
 
-const state = { predio: PREDIOS[0].id, sector: "predio", pend: [], transc: [], rec: null, cam: null };
-try { const s = JSON.parse(localStorage.getItem("fp-sel") || "{}"); if (s.predio) state.predio = s.predio; if (s.sector) state.sector = s.sector; } catch (e) {}
+/* Jornada = día local del teléfono. El predio elegido vale solo para la jornada en curso: no hay predio por defecto,
+   y al empezar un día nuevo hay que elegirlo otra vez (evita guardar en el predio de ayer sin darse cuenta). */
+const diaLocal = (d) => { const x = d ? new Date(d) : new Date(); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); };
+const state = { predio: "", sector: "predio", pend: [], transc: [], rec: null, cam: null, lugarOk: null };
+try { const s = JSON.parse(localStorage.getItem("fp-sel") || "{}"); if (s.dia === diaLocal() && s.predio) { state.predio = s.predio; if (s.sector) state.sector = s.sector; } } catch (e) {}
 
 /* ================= IndexedDB ================= */
 let idb;
@@ -96,14 +101,16 @@ setInterval(() => { if (!document.hidden) net(); }, 30000);
 
 /* ================= predio / sector ================= */
 function drawSel() {
-  $("predio").innerHTML = PREDIOS.map((p) => `<option value="${p.id}"${p.id === state.predio ? " selected" : ""}>${esc(p.nombre)}</option>`).join("");
-  const p = PREDIOS.find((p) => p.id === state.predio) || PREDIOS[0]; state.predio = p.id;
-  if (!sectoresDe(p).some((s) => s.id === state.sector)) state.sector = TODO.id;
+  // si el predio guardado no está en la lista (p. ej. la ficha aún no se lee al abrir), se muestra «Elige» sin borrar la elección
+  const p = PREDIOS.find((p) => p.id === state.predio) || null;
+  $("predio").innerHTML = (p ? "" : '<option value="" selected>— Elige el predio —</option>') + PREDIOS.map((x) => `<option value="${x.id}"${p && x.id === p.id ? " selected" : ""}>${esc(x.nombre)}</option>`).join("");
+  $("predio").classList.toggle("falta", !p);
+  if (p && !sectoresDe(p).some((s) => s.id === state.sector)) state.sector = TODO.id;
   $("fichaEstado").innerHTML = FICHA ? `Ficha cargada: ${FICHA.predios.length} predio(s), ${FICHA.predios.reduce((n, x) => n + x.sectores.length, 0)} sectores · ${esc(fecha(FICHA.cargada))} · huella ${FICHA.sha256.slice(0, 8)}` : "Se muestran predios de <b>demostración</b>. Carga la ficha de tus predios (archivo .json de OneDrive) para usar los reales.";
-  $("sectores").innerHTML = sectoresDe(p).map((s) => `<button class="chip" data-s="${s.id}" aria-pressed="${s.id === state.sector}">${esc(s.n)}<small>${esc(s.d)}</small></button>`).join("");
-  try { localStorage.setItem("fp-sel", JSON.stringify({ predio: state.predio, sector: state.sector })); } catch (e) {}
+  $("sectores").innerHTML = !p ? '<p class="note" id="sinPredio"><b>Elige el predio donde estás.</b> No hay predio por defecto: sin elegirlo no se guarda nada.</p>' : sectoresDe(p).map((s) => `<button class="chip" data-s="${s.id}" aria-pressed="${s.id === state.sector}">${esc(s.n)}<small>${esc(s.d)}</small></button>`).join("");
+  try { localStorage.setItem("fp-sel", JSON.stringify({ predio: state.predio, sector: state.sector, dia: diaLocal() })); } catch (e) {}
 }
-$("predio").onchange = (e) => { state.predio = e.target.value; drawSel(); if (capturaPendiente()) persistirCaptura(); };
+$("predio").onchange = (e) => { state.predio = e.target.value; state.lugarOk = null; drawSel(); if (capturaPendiente()) persistirCaptura(); };
 $("sectores").onclick = (e) => { const b = e.target.closest("[data-s]"); if (b) { state.sector = b.dataset.s; drawSel(); if (capturaPendiente()) persistirCaptura(); } };
 
 /* ================= captura en curso: se guarda sola en el teléfono =================
@@ -163,7 +170,7 @@ async function recuperarCaptura() {
   if (!c && !g) return;
   let n = 0, falt = 0;
   if (c) {
-    if (c.predio) { state.predio = c.predio; state.sector = c.sector; drawSel(); }
+    if (c.predio && diaLocal(c.actualizado) === diaLocal()) { state.predio = c.predio; state.sector = c.sector; drawSel(); } // de otro día: el predio se vuelve a elegir
     if (c.texto && !$("texto").value) $("texto").value = c.texto;
     for (const it of c.items || []) {
       const b = await getOrig(it.sha256); if (!b) { falt++; continue; }
@@ -357,6 +364,58 @@ async function gps() {
   return fresca ? { ubicacion: geo.pos, estado: "ok" } : { ubicacion: null, estado: geo.error || "GPS sin posición todavía" };
 }
 
+/* ================= ¿el GPS coincide con el predio elegido? =================
+   La ficha no trae coordenadas: el lugar de cada predio se aprende de los GPS de sus registros anteriores (mediana, que no se
+   mueve por unos pocos registros mal asignados). Si la ficha trae ubicacion {lat, lon, radio_km}, manda esa. Sin GPS o sin
+   historia suficiente no se avisa nada. El aviso no bloquea: se puede guardar igual, y queda anotado en el registro. */
+const LEJOS_KM = 20, CERCA_KM = 10, MIN_PUNTOS = 3;
+function distKm(a, b) {
+  const r = (x) => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lon - a.lon);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+const mediana = (v) => { const o = [...v].sort((a, b) => a - b), m = o.length >> 1; return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2; };
+function puntosDe(r) {
+  const cs = [...r.original.archivos.map((a) => a.captura), r.original.texto_captura, r.original.evento].filter(Boolean);
+  return cs.filter((c) => c.gps && !c.importado && c.gps.lat != null).map((c) => ({ lat: c.gps.lat, lon: c.gps.lon }));
+}
+async function lugaresConocidos() {
+  const pts = {}; let regs = []; try { regs = await allRegs(); } catch (e) {}
+  for (const r of regs) { if (!r.predio || !r.predio.id || r.predio.id === OTRO.id || (r.anulaciones || []).length) continue; (pts[r.predio.id] = pts[r.predio.id] || []).push(...puntosDe(r)); }
+  const out = {};
+  for (const p of PREDIOS) {
+    if (p.id === OTRO.id) continue;
+    if (p.ubicacion && p.ubicacion.lat != null) out[p.id] = { lat: p.ubicacion.lat, lon: p.ubicacion.lon, radio: p.ubicacion.radio_km || LEJOS_KM, fuente: "ficha" };
+    else if ((pts[p.id] || []).length >= MIN_PUNTOS) out[p.id] = { lat: mediana(pts[p.id].map((x) => x.lat)), lon: mediana(pts[p.id].map((x) => x.lon)), radio: LEJOS_KM, fuente: "registros", n: pts[p.id].length };
+  }
+  return out;
+}
+/* null = no hay nada que avisar; si no, { predio, km, sugerido } */
+async function revisarLugar(predioId, pos) {
+  if (!predioId || predioId === OTRO.id || !pos) return null;
+  const L = await lugaresConocidos(), mio = L[predioId]; if (!mio) return null;
+  const km = distKm(mio, pos); if (km <= mio.radio) return null;
+  let sug = null;
+  for (const [id, c] of Object.entries(L)) { if (id === predioId) continue; const d = distKm(c, pos); if (d <= CERCA_KM && (!sug || d < sug.km)) sug = { id, km: d, nombre: (PREDIOS.find((x) => x.id === id) || {}).nombre || id }; }
+  return { predio: (PREDIOS.find((x) => x.id === predioId) || {}).nombre || predioId, km: Math.round(km), sugerido: sug };
+}
+/* Devuelve true si se puede seguir; si no, muestra el aviso en `donde` con botones y vuelve a llamar a `seguir` al confirmar. */
+async function predioListo(donde, seguir) {
+  if (!PREDIOS.some((x) => x.id === state.predio)) {
+    $(donde).innerHTML = '<span class="err">Elige el predio antes de guardar.</span> No hay predio por defecto, para que nada quede en un predio equivocado. Lo capturado sigue en pantalla.';
+    $("predio").focus(); return false;
+  }
+  if (state.lugarOk === state.predio) return true;
+  const av = await revisarLugar(state.predio, gpsAhora().pos); if (!av) return true;
+  $(donde).innerHTML = `<div class="warnbox" id="avisoLugar"><b>¿Seguro que estás en ${esc(av.predio)}?</b> El GPS del teléfono está a unos ${av.km} km de donde se ha registrado antes ese predio.${av.sugerido ? ` Parece que estás en <b>${esc(av.sugerido.nombre)}</b>.` : ""}
+    <div class="row">${av.sugerido ? `<button class="b p" id="lugarCambiar" data-p="${esc(av.sugerido.id)}">Guardar en ${esc(av.sugerido.nombre)}</button>` : ""}<button class="b" id="lugarIgual">Sí, guardar en ${esc(av.predio)}</button><button class="b" id="lugarOtro">Elegir otro predio</button></div></div>`;
+  $("lugarIgual").onclick = () => { state.lugarOk = state.predio; state.avisoConfirmado = { predio: state.predio, distancia_km: av.km, confirmado_en: new Date().toISOString() }; seguir(); };
+  if ($("lugarCambiar")) $("lugarCambiar").onclick = () => { state.predio = $("lugarCambiar").dataset.p; state.sector = TODO.id; state.lugarOk = state.predio; drawSel(); if (capturaPendiente()) persistirCaptura(); seguir(); };
+  $("lugarOtro").onclick = () => { $(donde).textContent = "Elige el predio correcto arriba y vuelve a guardar."; $("predio").focus(); };
+  return false;
+}
+const avisoAnotado = () => (state.avisoConfirmado && state.avisoConfirmado.predio === state.predio ? { aviso_lugar: state.avisoConfirmado } : {});
+
 /* ================= tocar: un evento operacional de un toque =================
    Un toque = un registro propio: qué se hizo (acción), cuándo, dónde estaba el teléfono y el predio/sector elegido.
    No necesita texto ni conexión; la falta de GPS no lo impide. Un toque por error no se borra: se anula con una capa nueva. */
@@ -368,6 +427,7 @@ $("toques").onclick = (e) => { const b = e.target.closest("[data-toque]"); if (b
 let ultimoToque = null;
 async function tocar(accionId, btn) {
   const a = accionesDe().find((x) => x.id === accionId); if (!a || btn.disabled) return;
+  if (!(await predioListo("toqueMsg", () => tocar(accionId, btn)))) return;
   btn.disabled = true;
   try {
     const sel = selActual(), ahora = new Date().toISOString(), g = gpsAhora(), id = uid();
@@ -376,7 +436,7 @@ async function tocar(accionId, btn) {
       esquema: "fitopulso-captura/registro-v1", extension: "contexto-por-archivo-v2", tipo: "evento", id, rev: 1, creado: ahora, modificado: ahora, dispositivo,
       predio: sel.predio, sector: sel.sector, ubicacion: null,
       ...(FICHA ? { ficha: { sha256: FICHA.sha256, generada: FICHA.generada || null } } : {}),
-      captura: { gps: "por toque", app: VERSION },
+      captura: { gps: "por toque", app: VERSION, ...avisoAnotado() },
       original: { texto: "", sha256_texto: await shaTxt(""), archivos: [], evento, sha256_evento: await shaTxt(JSON.stringify(evento)) },
       transcripciones: [], lecturas: [], revisiones: [], anulaciones: [], sync: {}
     };
@@ -403,7 +463,9 @@ async function guardarRegistro() {
   await guardandoCaptura;
   const texto = $("texto").value;
   if (!texto.trim() && !state.pend.length) { $("msg").textContent = "Dicta, toma una foto o escribe algo antes de guardar."; return false; }
-  $("guardar").disabled = true; $("msg").textContent = "Guardando…";
+  $("msg").textContent = "Guardando…"; // de inmediato: el mensaje del guardado anterior no debe seguir a la vista
+  if (!(await predioListo("msg", () => guardarRegistro()))) return false;
+  $("guardar").disabled = true;
   try {
     const sel = selActual();
     const archivos = [], blobs = [];
@@ -418,7 +480,7 @@ async function guardarRegistro() {
       esquema: "fitopulso-captura/registro-v1", extension: "contexto-por-archivo-v2", id, rev: 1, creado: ahora, modificado: ahora, dispositivo,
       predio: sel.predio, sector: sel.sector, ubicacion: null,
       ...(FICHA ? { ficha: { sha256: FICHA.sha256, generada: FICHA.generada || null } } : {}),
-      captura: { gps: "por archivo", texto_en_vivo: state.pend.filter((a) => a.texto_en_vivo).map((a) => a.texto_en_vivo), app: VERSION },
+      captura: { gps: "por archivo", texto_en_vivo: state.pend.filter((a) => a.texto_en_vivo).map((a) => a.texto_en_vivo), app: VERSION, ...avisoAnotado() },
       original: { texto, sha256_texto: await shaTxt(texto), archivos,
         ...(g ? { texto_captura: { origen: "nota_escrita", capturado_en: ahora, contexto: sel, gps: g.pos, gps_estado: g.estado } } : {}) },
       transcripciones: [], lecturas: [], revisiones: [], sync: {}
@@ -488,19 +550,34 @@ async function render() {
   let regs = []; try { regs = await allRegs(); } catch (e) { return; }
   regs.sort((a, b) => b.creado.localeCompare(a.creado));
   const sinResp = regs.filter((r) => !respaldado(r)).length;
-  $("resumen").textContent = regs.length ? `${regs.length} registro(s) en este teléfono.` : "Aún no hay registros en este teléfono.";
+  const hoy = diaLocal(), deHoy = regs.filter((r) => diaLocal(r.creado) === hoy), antes = regs.filter((r) => diaLocal(r.creado) !== hoy);
+  $("resumen").textContent = deHoy.length ? `Jornada de hoy: ${deHoy.length} registro(s).` : regs.length ? "Jornada de hoy: todavía sin registros." : "Aún no hay registros en este teléfono.";
   $("respEstado").innerHTML = !regs.length ? "Nada que respaldar todavía." : sinResp ? `<b style="color:var(--soil)">${sinResp} registro(s) solo existen en este teléfono.</b> Crea un paquete o sincroniza cuando tengas señal.` : '<span class="ok">Todos los registros tienen respaldo fuera del teléfono.</span>';
   $("respaldarBar").textContent = sinResp ? `Respaldar ${sinResp} pendiente(s)` : "Respaldar";
   mostrarTransito(regs); if (regs.some((r) => (r.sync?.transito?.rev || 0) < r.rev)) programarAutoRespaldo();
-  $("lista").innerHTML = regs.map((r) => {
+  $("lista").innerHTML = deHoy.map(tarjeta).join("");
+  $("historial").hidden = !antes.length;
+  $("histSum").textContent = `Jornadas anteriores (${antes.length} registro(s) en ${new Set(antes.map((r) => diaLocal(r.creado))).size} día(s))`;
+  // el historial se dibuja solo cuando se abre: la pantalla de la jornada queda limpia y liviana
+  historialPendiente = antes; if ($("historial").open) dibujarHistorial();
+  storageInfo();
+}
+let historialPendiente = [];
+function dibujarHistorial() {
+  let dia = "";
+  $("listaHist").innerHTML = historialPendiente.map((r) => { const d = diaLocal(r.creado); const cab = d !== dia ? `<h3 class="dia">${esc(new Date(r.creado).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" }))}</h3>` : ""; dia = d; return cab + tarjeta(r); }).join("");
+}
+$("historial").addEventListener("toggle", () => { if ($("historial").open) dibujarHistorial(); else $("listaHist").innerHTML = ""; });
+$("listaHist").onclick = (e) => { const b = e.target.closest("[data-open]"); if (b) openReg(b.dataset.open); };
+function tarjeta(r) {
+  {
     const [t, c] = estado(r); const a = r.original.archivos; const nA = a.filter((x) => x.tipo === "audio").length, nF = a.length - nA;
     const txt = r.original.evento ? "👆 " + r.original.evento.accion + " · " + new Date(r.original.evento.capturado_en).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" }) : baseTexto(r) || "(solo audio, sin texto)";
     return `<article class="rec"><h3><span>${esc(r.predio.nombre.replace(" (sintético)", ""))} · ${esc(r.sector.n)}</span><span class="st ${c}">${t}</span></h3>
       <div class="note">${fecha(r.creado)} · ${nA} audio · ${nF} foto(s) · ${resumenGps(r)} · ${respaldado(r) ? "respaldado" : enCamino(r) ? "cifrado, en camino al PC" : "<b>sin respaldo</b>"}</div>
       <div class="q">${esc(txt.slice(0, 140))}${txt.length > 140 ? "…" : ""}</div>
       <div class="row"><button class="b" data-open="${r.id}">${r.original.evento ? "Ver toque" : r.lecturas.length ? "Revisar borrador" : "Ver original"}</button></div></article>`;
-  }).join("");
-  storageInfo();
+  }
 }
 $("lista").onclick = (e) => { const b = e.target.closest("[data-open]"); if (b) openReg(b.dataset.open); };
 
@@ -955,8 +1032,8 @@ $("fFicha").onchange = async (e) => {
     const txt = await f.text(); const j = JSON.parse(txt);
     if (j.formato !== "fitopulso-ficha-v1" || !Array.isArray(j.predios) || !j.predios.length) throw new Error("no es una ficha de FitoPulso (formato fitopulso-ficha-v1)");
     for (const p of j.predios) { if (!p.id || !p.nombre || !Array.isArray(p.sectores)) throw new Error("predio incompleto en la ficha"); for (const s of p.sectores) if (!s.id || !s.n) throw new Error("sector incompleto en " + p.nombre); }
-    const ficha = { formato: j.formato, generada: j.generada || null, origen: j.origen || null, predios: j.predios.map((p) => ({ id: p.id, nombre: p.nombre, org_id: p.org_id || null, sectores: p.sectores.map((s) => ({ id: s.id, n: s.n, d: s.d || "" })) })), acciones: accionesValidas(j.acciones), sha256: await shaTxt(txt), cargada: new Date().toISOString(), archivo: f.name };
-    await setAj("ficha", ficha); usarFicha(ficha); state.predio = ficha.predios[0].id; state.sector = TODO.id; drawSel(); drawToques();
+    const ficha = { formato: j.formato, generada: j.generada || null, origen: j.origen || null, predios: j.predios.map((p) => ({ id: p.id, nombre: p.nombre, org_id: p.org_id || null, ...(p.ubicacion && isFinite(p.ubicacion.lat) && isFinite(p.ubicacion.lon) ? { ubicacion: { lat: +p.ubicacion.lat, lon: +p.ubicacion.lon, radio_km: +p.ubicacion.radio_km || LEJOS_KM } } : {}), sectores: p.sectores.map((s) => ({ id: s.id, n: s.n, d: s.d || "" })) })), acciones: accionesValidas(j.acciones), sha256: await shaTxt(txt), cargada: new Date().toISOString(), archivo: f.name };
+    await setAj("ficha", ficha); usarFicha(ficha); state.predio = ""; state.sector = TODO.id; drawSel(); drawToques();
     $("fichaMsg").innerHTML = `<span class="ok">Ficha cargada:</span> ${ficha.predios.length} predio(s). Los registros anteriores no cambian.`;
   } catch (err) { $("fichaMsg").innerHTML = `<span class="err">No se cargó la ficha: ${esc(err.message || err)}. Se siguen usando los predios anteriores.</span>`; }
 };
@@ -983,5 +1060,5 @@ openDB().then(async (d) => {
   render(); net().then(autoSync); avisoProteccion(); iniciarGps(); setInterval(() => programarAutoRespaldo(1000), 600000);
   try { navigator.storage?.persist?.(); } catch (e) {}
 }).catch((e) => { $("fatal").hidden = false; $("fatal").textContent = "Este navegador no permite guardar datos aquí (" + (e?.message || e) + "). No uses esta vista para capturar."; $("guardar").disabled = true; });
-window.__fp = { autoRespaldo, transitoRevisar: async () => { await revisarLlegadaPC(await getAj(LLAVE_T, "")); render(); }, transitoCola: () => getAj(COLA_T, []), ficha: () => FICHA, allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura };
+window.__fp = { autoRespaldo, transitoRevisar: async () => { await revisarLlegadaPC(await getAj(LLAVE_T, "")); render(); }, transitoCola: () => getAj(COLA_T, []), ficha: () => FICHA, allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), revisarLugar, diaLocal, grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura };
 })();

@@ -33,4 +33,16 @@ node pruebas/d2.cjs <dir-version-anterior> [salida]   # ficha, contexto por arch
 node pruebas/toque.cjs <dir-version-anterior> [salida]  # evento de un toque, anulación, sin GPS/señal, respaldo y recuperación
 node pruebas/transito.cjs [salida]   # respaldo automático cifrado con clave y tránsito de prueba
 node pruebas/casos-reales.cjs        # reglas de tomate con los dictados reales transcritos (sin audio ni foto)
+node pruebas/jornada.cjs [salida]    # sin predio por defecto, aviso si el GPS no coincide con el predio, pantalla de la jornada + historial
 ```
+
+## Control automático de pruebas
+
+`.github/workflows/pruebas.yml` corre todas las pruebas anteriores en GitHub Actions en cada rama y pull request
+(la versión anterior para las pruebas de actualización se toma de `main`). Un cambio pasa a `main` —que publica la app— solo con ese control en verde.
+
+## Jornada (2026.12.15-1)
+
+- **Sin predio por defecto.** Al abrir la app en un día nuevo, o al cargar una ficha, no hay predio elegido; sin elegirlo no se guarda ni se registra un toque. Dentro del mismo día la elección se mantiene.
+- **Aviso de lugar.** Antes de guardar, si el GPS del momento está a más de 20 km de donde se ha registrado antes ese predio (mediana de los GPS de sus registros, o `ubicacion` de la ficha si la trae), la app pregunta: guardar en el predio sugerido, guardar igual (queda anotado en `captura.aviso_lugar`) o elegir otro. Sin GPS o sin historia del predio no avisa; «Otro predio» nunca avisa.
+- **Pantalla de la jornada.** «Registros» muestra solo los de hoy; los anteriores quedan en «Jornadas anteriores», cerrado y agrupado por día, y se dibujan solo al abrirlo.

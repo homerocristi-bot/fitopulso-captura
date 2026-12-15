@@ -51,7 +51,7 @@ const envio = (g) => Buffer.concat([...objetos.entries()].filter(([r]) => r.star
   const ctx = await chromium.launchPersistentContext(path.join(OUT, "perfil"), { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, locale: "es-CL" });
   await ctx.addInitScript((c) => { window.FP_TRANSITO_PRUEBA = c; }, { spki, funcion: "http://localhost:8092/transito" });
   const page = ctx.pages()[0] || await ctx.newPage(); const errores = []; page.on("pageerror", (e) => errores.push(e.message));
-  const guardar = async (t) => { await page.fill("#texto", t); await page.click("#guardar"); await page.waitForFunction(() => /Guardado y verificado/.test(document.getElementById("msg").textContent)); };
+  const guardar = async (t) => { if (!(await page.inputValue("#predio"))) await page.selectOption("#predio", { index: 1 }); await page.fill("#texto", t); await page.click("#guardar"); await page.waitForFunction(() => /Guardado y verificado/.test(document.getElementById("msg").textContent)); };
   try {
     await page.goto("http://localhost:8091/");
     await page.waitForFunction(() => window.__fp && document.getElementById("transitoEstado").textContent.length > 0);
@@ -102,7 +102,8 @@ const envio = (g) => Buffer.concat([...objetos.entries()].filter(([r]) => r.star
     await guardar("Sintético: con llave revocada.");
     await page.evaluate(() => window.__fp.autoRespaldo());
     check(rechazadas > 0 && (await page.evaluate(() => window.__fp.transitoCola())).length === 1, "llave revocada: el tránsito rechaza y el envío queda en el teléfono");
-    check(/no autorizado/.test(await page.textContent("#transitoEstado")), "el error se muestra al usuario");
+    await page.waitForFunction(() => /no autorizado/.test(document.getElementById("transitoEstado").textContent), null, { timeout: 5000 }).catch(() => {}); // la pantalla se redibuja después del intento
+    check(/no autorizado/.test(await page.textContent("#transitoEstado")), "el error se muestra al usuario", await page.textContent("#transitoEstado"));
     // app instalada (sin barra de direcciones): vincular pegando el enlace completo en el botón
     await page.evaluate(() => { const r = indexedDB.open("fitopulso-captura"); return new Promise((ok) => { r.onsuccess = () => { const t = r.result.transaction("ajustes", "readwrite"); t.objectStore("ajustes").delete("transito-llave"); t.oncomplete = ok; }; }); });
     await page.reload(); await page.waitForFunction(() => window.__fp && /no vinculado/.test(document.getElementById("transitoEstado").textContent));

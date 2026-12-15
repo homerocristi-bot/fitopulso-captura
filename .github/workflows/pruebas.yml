@@ -1,0 +1,47 @@
+# Control automático de pruebas: corre todas las pruebas fijas de la app en cada rama y en cada pull request.
+# Un cambio solo debe pasar a main (lo que publica la app en el teléfono) con este control en verde.
+# Las pruebas usan solo datos sintéticos.
+name: pruebas
+on:
+  push:
+    branches-ignore: [gh-pages]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependencias de prueba (Playwright + Chromium, Pillow)
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+          pip install pillow
+      - name: Versión anterior publicada (para probar la actualización sin perder datos)
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then BASE=HEAD~1; else BASE=origin/main; fi
+          mkdir -p "$RUNNER_TEMP/anterior" && git archive "$BASE" | tar -x -C "$RUNNER_TEMP/anterior"
+          grep -m1 'const VERSION' "$RUNNER_TEMP/anterior/app.js"
+      - name: Reglas de tomate con dictados reales transcritos
+        run: node pruebas/casos-reales.cjs
+      - name: Jornada (sin predio por defecto, aviso de GPS, pantalla de la jornada)
+        run: node pruebas/jornada.cjs "$RUNNER_TEMP/jornada"
+      - name: Extremo a extremo
+        run: node pruebas/e2e.cjs
+      - name: Ficha, contexto por archivo y actualización (D2)
+        run: node pruebas/d2.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/d2"
+      - name: Toque «Revisé trampa»
+        run: node pruebas/toque.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/toque"
+      - name: Respaldo automático cifrado (tránsito de prueba)
+        run: node pruebas/transito.cjs "$RUNNER_TEMP/transito"

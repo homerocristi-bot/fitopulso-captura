@@ -69,6 +69,7 @@ function jpeg(file, color) { execFileSync("python3", ["-c", `from PIL import Ima
     check(!(await page.isHidden("#proteger")) && /Protege los originales/.test(await page.textContent("#proteger")), "Aviso visible: sin almacenamiento protegido, con pasos para instalar");
 
     // ---------- registro 1: dictado con audio + nota + foto del sistema + foto de cámara en app ----------
+    await page.selectOption("#predio", "p-tilos"); // desde 2026.12.15-1 no hay predio por defecto
     await page.click('[data-s="s2"]');
     check(await page.getAttribute('[data-s="s2"]', "aria-pressed") === "true", "Sector 2 seleccionado");
     await page.click("#dictar"); await sleep(3500);
@@ -212,6 +213,7 @@ dst.close()`]);
     const t4 = l4 ? l4.items.flatMap((i) => i.temas) : [];
     check(["polilla del tomate (Tuta absoluta) en ápices", "maleza", "racimos simples", "aborto floral", "injerto franqueado (raíces sobre el injerto)", "racimos ocultos en el follaje"].every((t) => t4.includes(t)), "Caso real sector 4: Tuta en ápices, maleza, racimos simples, aborto floral, injerto franqueado, racimos ocultos");
     check(l1 && l1.discrepancia_nota_audio && l1.items.some((i) => i.temas.includes("polinización (abejorros)") && i.alertas.length), "Caso real sector 1: polinización deficiente y duda por nota distinta del audio");
+    if (!(await page.isVisible('[data-open="caso-s4"]'))) await page.click("#histSum"); // registros de otros días: en «Jornadas anteriores»
     await page.click('[data-open="caso-s4"]'); await sleep(300);
     const fichaTxt = await page.textContent("#dlgIn");
     check((fichaTxt.match(/Audio \d de 5/g) || []).length === 5 && /Tuta absoluta/.test(fichaTxt) && /Alerta/.test(fichaTxt), "La ficha muestra los 5 audios con su transcripción, temas y alertas");

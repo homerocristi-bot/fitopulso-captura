@@ -69,7 +69,7 @@ function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.
     await page.waitForSelector("#actualizar", { timeout: 20000 }); await page.click("#actualizar");
     await page.waitForFunction((v) => document.getElementById("ver").textContent !== v, vAnt, { timeout: 20000 });
     const vNueva = await page.textContent("#ver");
-    check(vNueva === "2026.12.12-1", "el teléfono pasa a la versión nueva con el botón «Actualizar»", `${vAnt} → ${vNueva}`);
+    check(vNueva === require("fs").readFileSync(require("path").join(__dirname, "..", "app.js"), "utf8").match(/VERSION = "([^"]+)"/)[1], "el teléfono pasa a la versión nueva con el botón «Actualizar»", `${vAnt} → ${vNueva}`);
     const desp = await page.evaluate(() => window.__fp.allRegs());
     const huellaDesp = sha(JSON.stringify(desp.map((r) => ({ id: r.id, original: r.original, predio: r.predio, sector: r.sector })).sort((a, b) => a.id.localeCompare(b.id))));
     check(huellaAntes === huellaDesp, "los registros anteriores quedan idénticos después de actualizar (originales, predio y sector)");
@@ -81,7 +81,8 @@ function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.
     // ---------- 3. ficha de predios canónicos ----------
     await page.click("text=Predios de este teléfono"); await page.setInputFiles("#fFicha", fFicha);
     await page.waitForFunction(() => /Ficha cargada/.test(document.getElementById("fichaMsg").textContent));
-    const opciones = await page.$$eval("#predio option", (o) => o.map((x) => x.value));
+    const opciones = await page.$$eval("#predio option", (o) => o.map((x) => x.value).filter(Boolean)); // "" = «— Elige el predio —» (sin predio por defecto desde 2026.12.15-1)
+    await page.selectOption("#predio", "pred_prueba-1");
     check(JSON.stringify(opciones) === JSON.stringify(["pred_prueba-1", "pred_prueba-2", "otro"]), "con la ficha se eligen los predios canónicos (más «Otro predio, lo digo al dictar»)", opciones.join(","));
     const chips = await page.$$eval("#sectores [data-s]", (o) => o.map((x) => x.dataset.s));
     check(chips[0] === "predio" && chips.includes("sec_prueba-10"), "sectores canónicos y la opción «Todo el predio»", chips.join(","));
