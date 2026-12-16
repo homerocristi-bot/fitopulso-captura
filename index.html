@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<button type="button" class="franja falta" id="franja" aria-label="Predio y sector en que estás trabajando (toca para cambiarlo)"><span class="fl" aria-hidden="true">📍</span><b id="franjaTxt">— sin predio elegido —</b></button>
 <div class="wrap" id="app">
   <header>
     <h1>Captura en terreno</h1>
@@ -80,6 +81,7 @@
     <h2 id="h-resp">4. Respaldo y recuperación</h2>
     <p class="note" id="respEstado"></p>
     <p class="note" id="transitoEstado"></p>
+    <button class="b p" id="respaldarAhora">Respaldar pendientes</button>
     <button class="b" id="vincularBtn" hidden>Vincular este teléfono (pegar enlace)</button>
     <div class="row">
       <button class="b p" id="exportar">Respaldar: crear paquete</button>
@@ -109,7 +111,7 @@
 
 <div class="bar" id="bar">
   <button class="b" id="instalar" hidden>Instalar app</button>
-  <button class="b p" id="respaldarBar">Respaldar pendientes</button>
+  <button class="b p" id="guardarBar">Guardar en el teléfono</button>
 </div>
 
 <dialog id="dlg"><div class="in" id="dlgIn"></div></dialog>

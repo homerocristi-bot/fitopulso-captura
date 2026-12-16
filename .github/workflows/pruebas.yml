@@ -43,6 +43,9 @@ jobs:
         run: node pruebas/casos-reales.cjs
       - name: Jornada (sin predio por defecto, aviso de GPS, pantalla de la jornada)
         run: node pruebas/jornada.cjs "$RUNNER_TEMP/jornada"
+      - name: Franja del predio arriba y botón Guardar fijo abajo
+        if: success() || failure()   # cada prueba corre aunque falle una anterior
+        run: node pruebas/franja.cjs "$RUNNER_TEMP/franja"
       - name: Extremo a extremo
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/e2e.cjs

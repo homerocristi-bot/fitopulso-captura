@@ -77,3 +77,10 @@ select.falta{border:2px solid var(--soil);background:var(--soilbg);font-weight:6
 /* la barra inferior nunca más ancha que la pantalla (con letras más anchas un botón largo la desbordaba) */
 .bar{box-sizing:border-box;max-width:100vw}
 .bar .b{max-width:100%;white-space:normal;min-width:0}
+/* franja fija arriba con el predio y sector de trabajo (2026.12.16-1) */
+.franja{position:sticky;top:0;z-index:5;display:flex;justify-content:center;align-items:baseline;gap:6px;box-sizing:border-box;width:100%;max-width:100vw;margin:0;border:0;border-bottom:1px solid var(--line);background:var(--leafbg);color:var(--ink);font:inherit;font-size:16px;text-align:center;padding:calc(8px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-left,0px)) 8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.franja .fl{flex:none}
+.franja b{display:flex;min-width:0;overflow:hidden}
+.franja .fp{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.franja .fs{flex:none;white-space:pre}
+.franja.falta{background:var(--soilbg);color:var(--soil)}

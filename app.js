@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.15-1";
+const VERSION = "2026.12.16-1";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -108,8 +108,17 @@ function drawSel() {
   if (p && !sectoresDe(p).some((s) => s.id === state.sector)) state.sector = TODO.id;
   $("fichaEstado").innerHTML = FICHA ? `Ficha cargada: ${FICHA.predios.length} predio(s), ${FICHA.predios.reduce((n, x) => n + x.sectores.length, 0)} sectores · ${esc(fecha(FICHA.cargada))} · huella ${FICHA.sha256.slice(0, 8)}` : "Se muestran predios de <b>demostración</b>. Carga la ficha de tus predios (archivo .json de OneDrive) para usar los reales.";
   $("sectores").innerHTML = !p ? '<p class="note" id="sinPredio"><b>Elige el predio donde estás.</b> No hay predio por defecto: sin elegirlo no se guarda nada.</p>' : sectoresDe(p).map((s) => `<button class="chip" data-s="${s.id}" aria-pressed="${s.id === state.sector}">${esc(s.n)}<small>${esc(s.d)}</small></button>`).join("");
+  dibujarFranja(p);
   try { localStorage.setItem("fp-sel", JSON.stringify({ predio: state.predio, sector: state.sector, dia: diaLocal() })); } catch (e) {}
 }
+/* Franja fija arriba: siempre a la vista el predio y sector en que se está trabajando; al tocarla se vuelve a «1. Predio y sector». */
+function dibujarFranja(p) {
+  const s = p ? sectoresDe(p).find((x) => x.id === state.sector) || TODO : null;
+  // el predio se corta con «…» si no cabe; el sector siempre se ve entero
+  $("franjaTxt").innerHTML = !p ? "— sin predio elegido —" : `<span class="fp">${esc(p.nombre)}</span><span class="fs"> · ${esc(s.id === TODO.id ? "todo el predio" : s.n)}</span>`;
+  $("franja").classList.toggle("falta", !p);
+}
+$("franja").onclick = () => { $("h-predio").scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => $("predio").focus({ preventScroll: true }), 400); };
 $("predio").onchange = (e) => { state.predio = e.target.value; state.lugarOk = null; drawSel(); if (capturaPendiente()) persistirCaptura(); };
 $("sectores").onclick = (e) => { const b = e.target.closest("[data-s]"); if (b) { state.sector = b.dataset.s; drawSel(); if (capturaPendiente()) persistirCaptura(); } };
 
@@ -135,6 +144,7 @@ const capturaPendiente = () => state.pend.length > 0 || $("texto").value.trim() 
 function actualizarAvisoCaptura() {
   const n = state.pend.length; const t = $("texto").value.trim();
   $("enCurso").hidden = !capturaPendiente();
+  $("guardarBar").textContent = n ? `Guardar en el teléfono (${n})` : "Guardar en el teléfono";
   $("enCurso").textContent = state.rec ? "Grabando… lo grabado se va guardando en el teléfono." : `Captura en curso guardada en el teléfono (${n} archivo(s)${t ? " y nota" : ""}). Toca «Guardar en el teléfono» para convertirla en registro.`;
 }
 /* Contexto de cada archivo en el momento en que entra a la app.
@@ -458,6 +468,8 @@ async function anularToque(id) {
 /* ================= guardar: original inmutable + huella + relectura ================= */
 let dispositivo = null;
 $("guardar").onclick = () => guardarRegistro();
+// botón fijo de abajo: lleva la vista al mensaje del guardado (avisos de predio o GPS incluidos) y guarda igual que el de la sección 2
+$("guardarBar").onclick = () => { $("msg").scrollIntoView({ behavior: "smooth", block: "center" }); guardarRegistro(); };
 async function guardarRegistro() {
   if (state.rec) await detenerDictado();
   await guardandoCaptura;
@@ -465,7 +477,7 @@ async function guardarRegistro() {
   if (!texto.trim() && !state.pend.length) { $("msg").textContent = "Dicta, toma una foto o escribe algo antes de guardar."; return false; }
   $("msg").textContent = "Guardando…"; // de inmediato: el mensaje del guardado anterior no debe seguir a la vista
   if (!(await predioListo("msg", () => guardarRegistro()))) return false;
-  $("guardar").disabled = true;
+  $("guardar").disabled = true; $("guardarBar").disabled = true;
   try {
     const sel = selActual();
     const archivos = [], blobs = [];
@@ -502,7 +514,7 @@ async function guardarRegistro() {
     $("msg").innerHTML = `<span class="ok">Guardado y verificado en el teléfono</span> · ${archivos.length} archivo(s) · ${resumenGps(reg)}. ${reg.lecturas?.length || baseTexto(reg).trim() ? "Borrador listo en «Registros»." : "Transcribe el audio para tener borrador."}`;
     render(); return true;
   } catch (e) { $("msg").innerHTML = `<span class="err">No se pudo guardar: ${esc(e.message || e)}. Lo capturado sigue en pantalla y guardado como captura en curso.</span>`; return false; }
-  finally { $("guardar").disabled = false; }
+  finally { $("guardar").disabled = false; $("guardarBar").disabled = false; }
 }
 
 function resumenGps(r) {
@@ -553,7 +565,7 @@ async function render() {
   const hoy = diaLocal(), deHoy = regs.filter((r) => diaLocal(r.creado) === hoy), antes = regs.filter((r) => diaLocal(r.creado) !== hoy);
   $("resumen").textContent = deHoy.length ? `Jornada de hoy: ${deHoy.length} registro(s).` : regs.length ? "Jornada de hoy: todavía sin registros." : "Aún no hay registros en este teléfono.";
   $("respEstado").innerHTML = !regs.length ? "Nada que respaldar todavía." : sinResp ? `<b style="color:var(--soil)">${sinResp} registro(s) solo existen en este teléfono.</b> Crea un paquete o sincroniza cuando tengas señal.` : '<span class="ok">Todos los registros tienen respaldo fuera del teléfono.</span>';
-  $("respaldarBar").textContent = sinResp ? `Respaldar ${sinResp} pendiente(s)` : "Respaldar";
+  $("respaldarAhora").textContent = sinResp ? `Respaldar ${sinResp} pendiente(s)` : "Respaldar";
   mostrarTransito(regs); if (regs.some((r) => (r.sync?.transito?.rev || 0) < r.rev)) programarAutoRespaldo();
   $("lista").innerHTML = deHoy.map(tarjeta).join("");
   $("historial").hidden = !antes.length;
@@ -735,7 +747,7 @@ async function exportar() {
   } catch (e) { $("respMsg").innerHTML = `<span class="err">No se pudo crear el paquete: ${esc(e.message || e)}</span>`; }
 }
 $("exportar").onclick = exportar;
-$("respaldarBar").onclick = async () => {
+$("respaldarAhora").onclick = async () => {
   const url = await getAj("servidor", "");
   if (!(url && await net())) return exportar();
   const dec = await preguntarCapturaPendiente(); if (dec === "cancelar") return;

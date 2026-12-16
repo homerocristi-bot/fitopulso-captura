@@ -30,6 +30,8 @@ function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.
     await page.goto(URL_APP); await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => true));
     await page.reload(); await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     const vAnt = await page.textContent("#ver");
+    // desde 2026.12.15-1 la versión anterior tampoco trae predio por defecto
+    if (!(await page.inputValue("#predio"))) await page.selectOption("#predio", { index: 1 });
     await page.fill("#texto", "Registro anterior sintético: trampa con 3 capturas."); await page.click("#guardar");
     await page.waitForFunction(() => /Guardado y verificado/.test(document.getElementById("msg").textContent));
     const antes = await regs();
