@@ -22,7 +22,7 @@ const LUGAR = { latitude: -33.0500, longitude: -71.2000, accuracy: 8 };
   const fFicha = path.join(OUT, "ficha.json"); fs.writeFileSync(fFicha, JSON.stringify(ficha));
   const ctx = await chromium.launchPersistentContext(path.join(OUT, "perfil"), { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, locale: "es-CL",
     permissions: ["geolocation"], geolocation: LUGAR });
-  const page = ctx.pages()[0] || await ctx.newPage(); const errores = [];
+  const page = ctx.pages()[0] || await ctx.newPage(); const errores = []; let paso = "inicio";
   page.on("pageerror", (e) => errores.push(e.message));
   const nRegs = () => page.evaluate(async () => (await window.__fp.allRegs()).length);
   const franja = () => page.textContent("#franjaTxt");
@@ -30,8 +30,8 @@ const LUGAR = { latitude: -33.0500, longitude: -71.2000, accuracy: 8 };
   const aLaVista = (sel) => page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.height > 0; });
   const pos = (sel) => page.$eval(sel, (e) => JSON.stringify({ top: Math.round(e.getBoundingClientRect().top), bottom: Math.round(e.getBoundingClientRect().bottom), h: innerHeight }));
   try {
-    await page.goto(URL_APP); await page.waitForFunction(() => window.__fp && document.getElementById("predio").options.length > 0);
-    await page.setInputFiles("#fFicha", fFicha); await page.waitForFunction(() => /Ficha cargada/.test(document.getElementById("fichaMsg").textContent));
+    paso = "abrir la app"; await page.goto(URL_APP); await page.waitForFunction(() => window.__fp && document.getElementById("predio").options.length > 0);
+    paso = "cargar la ficha"; await page.setInputFiles("#fFicha", fFicha); await page.waitForFunction(() => /Ficha cargada/.test(document.getElementById("fichaMsg").textContent));
 
     // ---------- 1. franja arriba ----------
     check(/sin predio elegido/.test(await franja()), "sin predio elegido, la franja lo dice", await franja());
@@ -54,15 +54,16 @@ const LUGAR = { latitude: -33.0500, longitude: -71.2000, accuracy: 8 };
     await page.selectOption("#predio", "pred_sur"); await page.click('[data-s="sec_sur-2"]');
 
     // ---------- 2. botón fijo de abajo = Guardar ----------
+    paso = "botón fijo";
     check(await page.textContent("#bar #guardarBar") === "Guardar en el teléfono", "el botón fijo de abajo es «Guardar en el teléfono»");
     check(!(await page.$("#bar #respaldarAhora")) && await page.$("#h-resp ~ #respaldarAhora") !== null, "«Respaldar» ya no está fijo: quedó en «4. Respaldo y recuperación»");
     await page.evaluate(() => scrollTo(0, 0)); await sleep(200);
     check(await aLaVista("#guardarBar"), "arriba de la pantalla, el botón Guardar está a la vista");
-    await page.click("#guardarBar"); await page.waitForFunction(() => /Dicta, toma una foto o escribe algo/.test(document.getElementById("msg").textContent));
+    paso = "guardar sin nada"; await page.click("#guardarBar"); await page.waitForFunction(() => /Dicta, toma una foto o escribe algo/.test(document.getElementById("msg").textContent));
     check(await nRegs() === 0, "sin nada capturado, el botón fijo avisa y no crea registros");
     await page.fill("#texto", "Nota sintética guardada con el botón fijo."); await page.dispatchEvent("#texto", "input"); await sleep(500);
     await page.evaluate(() => scrollTo(0, 0)); await sleep(200);
-    await page.click("#guardarBar"); await page.waitForFunction(() => /Guardado y verificado/.test(document.getElementById("msg").textContent), null, { timeout: 15000 });
+    paso = "guardar con nota"; await page.click("#guardarBar"); await page.waitForFunction(() => /Guardado y verificado/.test(document.getElementById("msg").textContent), null, { timeout: 15000 });
     check(await nRegs() === 1, "con una nota, el botón fijo guarda el registro (sin tener que bajar)");
     await sleep(900);
     check(await page.$eval("#msg", (e) => { const r = e.getBoundingClientRect(), b = document.getElementById("bar").getBoundingClientRect(), f = document.getElementById("franja").getBoundingClientRect(); return r.top >= f.bottom && r.bottom <= b.top; }), "tras tocarlo, la pantalla muestra el mensaje del guardado (entre la franja y el botón)", await pos("#msg"));
@@ -70,10 +71,10 @@ const LUGAR = { latitude: -33.0500, longitude: -71.2000, accuracy: 8 };
     check(r.predio.id === "pred_sur" && r.sector.id === "sec_sur-2", "el registro queda en el predio y sector que mostraba la franja", r.predio.id + " " + r.sector.id);
     // sin predio: el botón fijo también exige elegirlo
     await page.evaluate(() => { localStorage.removeItem("fp-sel"); }); await page.setInputFiles("#fFicha", fFicha); await sleep(500);
-    await page.fill("#texto", "Nota sintética sin predio."); await page.click("#guardarBar");
+    paso = "guardar sin predio"; await page.fill("#texto", "Nota sintética sin predio."); await page.click("#guardarBar");
     await page.waitForFunction(() => /Elige el predio antes de guardar/.test(document.getElementById("msg").textContent));
     check(await nRegs() === 1 && /sin predio elegido/.test(await franja()), "sin predio, el botón fijo no guarda y la franja lo marca");
     check(errores.length === 0, "sin errores de JavaScript en la página", errores.join(" | "));
-  } catch (e) { check(false, "la prueba terminó por un error", e.message.split("\n")[0] + " · msg=" + (await page.textContent("#msg").catch(() => ""))); }
+  } catch (e) { check(false, "la prueba terminó por un error", "paso: " + paso + " · " + e.message.split("\n")[0] + " · ficha=" + (await page.textContent("#fichaMsg").catch(() => "")) + " · msg=" + (await page.textContent("#msg").catch(() => ""))); }
   finally { await ctx.close(); srv.kill(); console.log(`\n${ok} pasan, ${mal} fallan · salida: ${OUT}`); process.exit(mal ? 1 : 0); }
 })();
