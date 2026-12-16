@@ -28,11 +28,15 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
           pip install pillow
-      - name: Versión anterior publicada (para probar la actualización sin perder datos)
+      - name: Versión anterior de la app (para probar la actualización sin perder datos)
         run: |
-          # en main: lo que estaba publicado antes de este push; en otras ramas: lo publicado (main)
-          if [ "${{ github.ref }}" = "refs/heads/main" ]; then BASE="${{ github.event.before }}"; else BASE=origin/main; fi
-          git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=HEAD~1
+          # la última versión distinta de la actual en la historia de main (lo que tiene hoy un teléfono sin actualizar)
+          ACTUAL=$(grep -m1 'const VERSION' app.js)
+          BASE=""
+          for c in $(git rev-list origin/main HEAD); do
+            if [ "$(git show "$c:app.js" 2>/dev/null | grep -m1 'const VERSION')" != "$ACTUAL" ]; then BASE=$c; break; fi
+          done
+          echo "versión anterior: $BASE"
           mkdir -p "$RUNNER_TEMP/anterior" && git archive "$BASE" | tar -x -C "$RUNNER_TEMP/anterior"
           grep -m1 'const VERSION' "$RUNNER_TEMP/anterior/app.js"
       - name: Reglas de tomate con dictados reales transcritos
