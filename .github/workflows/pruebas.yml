@@ -30,7 +30,9 @@ jobs:
           pip install pillow
       - name: Versión anterior publicada (para probar la actualización sin perder datos)
         run: |
-          if [ "${{ github.ref }}" = "refs/heads/main" ]; then BASE=HEAD~1; else BASE=origin/main; fi
+          # en main: lo que estaba publicado antes de este push; en otras ramas: lo publicado (main)
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then BASE="${{ github.event.before }}"; else BASE=origin/main; fi
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=HEAD~1
           mkdir -p "$RUNNER_TEMP/anterior" && git archive "$BASE" | tar -x -C "$RUNNER_TEMP/anterior"
           grep -m1 'const VERSION' "$RUNNER_TEMP/anterior/app.js"
       - name: Reglas de tomate con dictados reales transcritos
