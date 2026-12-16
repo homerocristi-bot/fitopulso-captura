@@ -84,3 +84,12 @@ select.falta{border:2px solid var(--soil);background:var(--soilbg);font-weight:6
 .franja .fp{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .franja .fs{flex:none;white-space:pre}
 .franja.falta{background:var(--soilbg);color:var(--soil)}
+/* etiqueta leída (FP-ID-06) */
+.etiqueta{border:2px solid #1B7A3E}
+.etq-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.etq-top .b{min-width:44px}
+.etq-cab{display:flex;gap:12px;align-items:center;margin:6px 0}
+.etq-ico{font-size:2.2rem;line-height:1}
+.etq-cod{font-size:1.6rem;letter-spacing:.02em}
+.etq-hist{margin:4px 0 0 18px;padding:0}
+.etiqueta{scroll-margin-top:56px}

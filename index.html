@@ -23,6 +23,12 @@
   <p class="note">Todo se guarda primero en este teléfono, con su huella SHA-256, y funciona sin señal.</p>
   <div id="fatal" class="err" hidden></div>
 
+  <section class="card etiqueta" id="etiqueta" aria-labelledby="h-etq" hidden>
+    <div class="etq-top"><h2 id="h-etq">Etiqueta leída</h2><button type="button" class="b" id="etqCerrar" aria-label="Cerrar la etiqueta">✕</button></div>
+    <div id="etqIn"></div>
+    <div id="etqMsg" class="note" role="status" aria-live="polite"></div>
+  </section>
+
   <section class="card" aria-labelledby="h-predio">
     <h2 id="h-predio">1. Predio y sector</h2>
     <select id="predio" aria-label="Predio"></select>
@@ -126,6 +132,7 @@
 <script src="sync.js"></script>
 <script src="reglas.js"></script>
 <script src="transito.js"></script>
+<script src="resolver.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

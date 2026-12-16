@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.16-1";
+const VERSION = "2026.12.17-1";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -435,16 +435,21 @@ const accionesDe = () => (FICHA && FICHA.acciones && FICHA.acciones.length ? FIC
 function drawToques() { $("toques").innerHTML = accionesDe().map((a) => `<button class="b" data-toque="${esc(a.id)}">👆 ${esc(a.n)}</button>`).join(""); }
 $("toques").onclick = (e) => { const b = e.target.closest("[data-toque]"); if (b) tocar(b.dataset.toque, b); };
 let ultimoToque = null;
-async function tocar(accionId, btn) {
-  const a = accionesDe().find((x) => x.id === accionId); if (!a || btn.disabled) return;
-  if (!(await predioListo("toqueMsg", () => tocar(accionId, btn)))) return;
+/* rec (opcional) = toque hecho desde una etiqueta leída: { recurso, predio, sector, acciones, msg }. La etiqueta manda el predio y el sector. */
+async function tocar(accionId, btn, rec) {
+  const msg = rec ? rec.msg : "toqueMsg";
+  const a = (rec ? rec.acciones : accionesDe()).find((x) => x.id === accionId); if (!a || btn.disabled) return;
+  if (rec && (state.predio !== rec.predio.id || state.sector !== rec.sector.id)) { state.predio = rec.predio.id; state.sector = rec.sector.id; state.lugarOk = null; drawSel(); }
+  if (!(await predioListo(msg, () => tocar(accionId, btn, rec)))) return;
+  if (rec && state.predio !== rec.predio.id) { $(msg).innerHTML = `<span class="err">No se registró:</span> la etiqueta ${esc(rec.recurso.codigo)} es de ${esc(rec.predio.nombre)}. Lee el código escrito en la placa; si la etiqueta está en el predio equivocado, avisa.`; return; }
   btn.disabled = true;
   try {
     const sel = selActual(), ahora = new Date().toISOString(), g = gpsAhora(), id = uid();
-    const evento = { origen: "toque_app", accion_id: a.id, accion: a.n, capturado_en: ahora, contexto: sel, gps: g.pos, gps_estado: g.estado, canal: "toque" };
+    const recurso = rec ? { id: rec.recurso.id, codigo: rec.recurso.codigo, tipo: rec.recurso.tipo, por: "etiqueta" } : null;
+    const evento = { origen: "toque_app", accion_id: a.id, accion: a.n, capturado_en: ahora, contexto: sel, gps: g.pos, gps_estado: g.estado, canal: "toque", ...(recurso ? { recurso } : {}) };
     const reg = {
       esquema: "fitopulso-captura/registro-v1", extension: "contexto-por-archivo-v2", tipo: "evento", id, rev: 1, creado: ahora, modificado: ahora, dispositivo,
-      predio: sel.predio, sector: sel.sector, ubicacion: null,
+      predio: sel.predio, sector: sel.sector, ubicacion: null, ...(recurso ? { recurso } : {}),
       ...(FICHA ? { ficha: { sha256: FICHA.sha256, generada: FICHA.generada || null } } : {}),
       captura: { gps: "por toque", app: VERSION, ...avisoAnotado() },
       original: { texto: "", sha256_texto: await shaTxt(""), archivos: [], evento, sha256_evento: await shaTxt(JSON.stringify(evento)) },
@@ -453,17 +458,75 @@ async function tocar(accionId, btn) {
     await putReg(reg);
     const chk = await getReg(id); // relectura
     if (!chk || await shaTxt(JSON.stringify(chk.original.evento)) !== reg.original.sha256_evento) throw new Error("la relectura no coincide");
-    ultimoToque = id;
-    $("toqueMsg").innerHTML = `<span class="ok">Registrado:</span> ${esc(a.n)} · ${ctxTxt(evento)} · ${new Date(ahora).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })} <button class="b" id="deshacerToque">Anular</button>`;
-    $("deshacerToque").onclick = async () => { if (ultimoToque !== id) return; await anularToque(id); $("toqueMsg").innerHTML = `Toque «${esc(a.n)}» anulado (queda anotado, no se borra).`; render(); };
-    render();
-  } catch (e) { $("toqueMsg").innerHTML = `<span class="err">No se registró el toque: ${esc(e.message || e)}</span>`; }
+    ultimoToque = id; const dz = rec ? "deshacerEtq" : "deshacerToque";
+    $(msg).innerHTML = `<span class="ok">Registrado:</span> ${esc(a.n)}${recurso ? " · " + esc(recurso.codigo) : ""} · ${ctxTxt(evento)} · ${new Date(ahora).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })} <button class="b" id="${dz}">Anular</button>`;
+    $(dz).onclick = async () => { if (ultimoToque !== id) return; await anularToque(id); $(msg).innerHTML = `Toque «${esc(a.n)}» anulado (queda anotado, no se borra).`; render(); if (rec) drawEtiqueta(); };
+    render(); if (rec) drawEtiqueta();
+  } catch (e) { $(msg).innerHTML = `<span class="err">No se registró el toque: ${esc(e.message || e)}</span>`; }
   finally { btn.disabled = false; }
 }
 async function anularToque(id) {
   const r = await getReg(id); if (!r || !r.original.evento || (r.anulaciones || []).length) return r;
   return agregarCapa(id, "anulaciones", { creado: new Date().toISOString(), motivo: "anulado en el teléfono (toque por error)", autor: "asesor (este teléfono)" });
 }
+
+/* ================= etiqueta leída (QR o NFC → #e=<prefijo>.<código>, ver resolver.js) =================
+   Se resuelve solo con la ficha del teléfono (sin conexión). La etiqueta fija el predio y el sector: si el predio del día era
+   otro, se cambia y se avisa. Un código que no está en la ficha no se inventa: se avisa y se puede dictar igual. */
+let ETQ = null, ETQ_AVISO = "";
+const DEMO_TOQUES = {}; // toques de la demostración: solo en pantalla, nunca se guardan
+const fechaCorta = (d) => String(d).slice(0, 10).split("-").reverse().join("-");
+async function historiaRecurso(rid) {
+  const rs = (await allRegs()).filter((r) => r.recurso && r.recurso.id === rid && r.original.evento && !(r.anulaciones || []).length).sort((a, b) => a.creado.localeCompare(b.creado));
+  return rs.map((r) => ({ f: fecha(r.creado), t: r.original.evento.accion }));
+}
+async function abrirEtiqueta() {
+  const e = FPResolver.parsear(location.hash); if (!e) return;
+  history.replaceState(null, "", location.pathname + location.search); // leída una vez; recargar no la repite
+  const r = FPResolver.resolver(FICHA ? FICHA.predios : [], e); ETQ = r; ETQ_AVISO = ""; $("etqMsg").textContent = "";
+  if (r.estado !== "sin_predio" && !r.prueba) {
+    const antes = PREDIOS.find((x) => x.id === state.predio);
+    if (antes && antes.id !== r.predio.id) ETQ_AVISO = `Cambié el predio de <b>${esc(antes.nombre)}</b> a <b>${esc(r.predio.nombre)}</b>, porque la etiqueta es de ese predio.`;
+    if (!antes || antes.id !== r.predio.id) state.lugarOk = null;
+    state.predio = r.predio.id; state.sector = r.sector ? r.sector.id : TODO.id; drawSel(); if (capturaPendiente()) persistirCaptura();
+  }
+  await drawEtiqueta(); $("etiqueta").hidden = false; $("etiqueta").scrollIntoView({ block: "start" });
+}
+async function drawEtiqueta() {
+  const r = ETQ; if (!r) return; const e = r.etiqueta;
+  if (r.estado === "sin_predio") {
+    $("etqIn").innerHTML = `<div class="warnbox"><b>Etiqueta ${esc(e.prefijo)}.${esc(e.codigo)}</b>: ${r.multiples ? "ese código de predio está repetido en la ficha" : "es de un predio que no está en la ficha de este teléfono"}. Lee el código escrito en la placa y elige el predio a mano. No se guardó nada.</div>`; return;
+  }
+  const aviso = ETQ_AVISO ? `<p class="note" id="etqAviso">${ETQ_AVISO}</p>` : "";
+  if (r.estado === "sin_codigo") {
+    $("etqIn").innerHTML = `${aviso}<div class="warnbox"><b>${esc(FPResolver.NOMBRE[e.tipo])} ${esc(e.codigo)}</b> no está registrada en la ficha de ${esc(r.predio.nombre)}. Quedó elegido ${esc(r.predio.nombre)}${r.sector ? " · " + esc(r.sector.n) : ""}. Puedes dictar igual; avisa para registrar el código.</div>`; return;
+  }
+  const rec = r.recurso;
+  const hist = r.prueba ? [...(FPResolver.HISTORIA_DEMO[rec.id] || []), ...(DEMO_TOQUES[rec.id] || [])] : await historiaRecurso(rec.id);
+  const ult = hist[hist.length - 1];
+  $("etqIn").innerHTML = `${r.prueba ? '<div class="warnbox" id="etqDemo"><b>Modo demostración:</b> datos de prueba. Lo que toques aquí no se guarda.</div>' : ""}${aviso}
+    <div class="etq-cab"><span class="etq-ico" aria-hidden="true">${FPResolver.ICONO[rec.tipo]}</span><div><b class="etq-cod" id="etqCod">${esc(rec.codigo)}</b> · ${esc(FPResolver.NOMBRE[rec.tipo])}<br><small id="etqLugar">${esc(r.predio.nombre)} · ${esc(r.sector.n)}${rec.desde ? " · desde " + esc(fechaCorta(rec.desde)) : ""}</small></div></div>
+    <p class="note" id="etqUlt"><b>Último registro:</b> ${ult ? esc(ult.t) + " · " + esc(ult.f) : "ninguno todavía"}</p>
+    ${hist.length > 1 ? `<details class="more"><summary>Historia (${hist.length})</summary><ul class="etq-hist">${hist.slice().reverse().map((h) => `<li>${esc(h.f)} · ${esc(h.t)}</li>`).join("")}</ul></details>` : ""}
+    <div class="row">${FPResolver.accionesDe(rec.tipo).map((a) => `<button class="b p" data-etq="${esc(a.id)}">👆 ${esc(a.n)}</button>`).join("")}<button class="b" id="etqDictar">🎙 Dictar sobre ${esc(rec.codigo)}</button></div>`;
+}
+$("etqIn").onclick = (ev) => {
+  const r = ETQ; if (!r || r.estado !== "ok") return;
+  if (ev.target.closest("#etqDictar")) {
+    const t = $("texto"); if (!t.value.trim()) { t.value = r.recurso.codigo + " · "; t.dispatchEvent(new Event("input", { bubbles: true })); }
+    $("h-obs").scrollIntoView({ behavior: "smooth", block: "start" }); return;
+  }
+  const b = ev.target.closest("[data-etq]"); if (!b) return;
+  const acciones = FPResolver.accionesDe(r.recurso.tipo);
+  if (r.prueba) {
+    const a = acciones.find((x) => x.id === b.dataset.etq); if (!a) return;
+    (DEMO_TOQUES[r.recurso.id] = DEMO_TOQUES[r.recurso.id] || []).push({ f: fecha(new Date().toISOString()), t: a.n + " (demostración)" });
+    $("etqMsg").innerHTML = `<span class="ok">Registrado en la demostración:</span> ${esc(a.n)} · ${esc(r.recurso.codigo)}. En uso real queda guardado en el teléfono y pasa a la historia del predio.`;
+    drawEtiqueta(); return;
+  }
+  tocar(b.dataset.etq, b, { recurso: r.recurso, predio: r.predio, sector: r.sector, acciones, msg: "etqMsg" });
+};
+$("etqCerrar").onclick = () => { ETQ = null; $("etiqueta").hidden = true; };
 
 /* ================= guardar: original inmutable + huella + relectura ================= */
 let dispositivo = null;
@@ -1044,7 +1107,7 @@ $("fFicha").onchange = async (e) => {
     const txt = await f.text(); const j = JSON.parse(txt);
     if (j.formato !== "fitopulso-ficha-v1" || !Array.isArray(j.predios) || !j.predios.length) throw new Error("no es una ficha de FitoPulso (formato fitopulso-ficha-v1)");
     for (const p of j.predios) { if (!p.id || !p.nombre || !Array.isArray(p.sectores)) throw new Error("predio incompleto en la ficha"); for (const s of p.sectores) if (!s.id || !s.n) throw new Error("sector incompleto en " + p.nombre); }
-    const ficha = { formato: j.formato, generada: j.generada || null, origen: j.origen || null, predios: j.predios.map((p) => ({ id: p.id, nombre: p.nombre, org_id: p.org_id || null, ...(p.ubicacion && isFinite(p.ubicacion.lat) && isFinite(p.ubicacion.lon) ? { ubicacion: { lat: +p.ubicacion.lat, lon: +p.ubicacion.lon, radio_km: +p.ubicacion.radio_km || LEJOS_KM } } : {}), sectores: p.sectores.map((s) => ({ id: s.id, n: s.n, d: s.d || "" })) })), acciones: accionesValidas(j.acciones), sha256: await shaTxt(txt), cargada: new Date().toISOString(), archivo: f.name };
+    const ficha = { formato: j.formato, generada: j.generada || null, origen: j.origen || null, predios: j.predios.map((p) => ({ id: p.id, nombre: p.nombre, org_id: p.org_id || null, ...(FPResolver.prefijoValido(p.prefijo) ? { prefijo: FPResolver.prefijoValido(p.prefijo) } : {}), ...(p.ubicacion && isFinite(p.ubicacion.lat) && isFinite(p.ubicacion.lon) ? { ubicacion: { lat: +p.ubicacion.lat, lon: +p.ubicacion.lon, radio_km: +p.ubicacion.radio_km || LEJOS_KM } } : {}), sectores: p.sectores.map((s) => ({ id: s.id, n: s.n, d: s.d || "", ...(FPResolver.recursosValidos(s.recursos).length ? { recursos: FPResolver.recursosValidos(s.recursos) } : {}) })) })), acciones: accionesValidas(j.acciones), sha256: await shaTxt(txt), cargada: new Date().toISOString(), archivo: f.name };
     await setAj("ficha", ficha); usarFicha(ficha); state.predio = ""; state.sector = TODO.id; drawSel(); drawToques();
     $("fichaMsg").innerHTML = `<span class="ok">Ficha cargada:</span> ${ficha.predios.length} predio(s). Los registros anteriores no cambian.`;
   } catch (err) { $("fichaMsg").innerHTML = `<span class="err">No se cargó la ficha: ${esc(err.message || err)}. Se siguen usando los predios anteriores.</span>`; }
@@ -1069,6 +1132,7 @@ openDB().then(async (d) => {
     await setAj(LLAVE_T, m[1]); $("respMsg").innerHTML = '<span class="ok">Teléfono vinculado al respaldo automático cifrado.</span>';
     render(); programarAutoRespaldo(1500);
   });
+  await abrirEtiqueta(); addEventListener("hashchange", () => abrirEtiqueta());
   render(); net().then(autoSync); avisoProteccion(); iniciarGps(); setInterval(() => programarAutoRespaldo(1000), 600000);
   try { navigator.storage?.persist?.(); } catch (e) {}
 }).catch((e) => { $("fatal").hidden = false; $("fatal").textContent = "Este navegador no permite guardar datos aquí (" + (e?.message || e) + "). No uses esta vista para capturar."; $("guardar").disabled = true; });
