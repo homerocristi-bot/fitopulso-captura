@@ -179,6 +179,10 @@ const huellas = (page) => page.evaluate(async () => {
     await page.waitForFunction(() => window.__fp.ficha() && window.__fp.ficha().origen === "base", null, { timeout: 10000 }).catch(() => {});
     const F = await page.evaluate(() => window.__fp.ficha());
     check("ID", F && F.origen === "base" && F.predios.filter((p) => !p.retirado).map((p) => p.id).join() === "pred_a,pred_b", "al entrar, la ficha de predios del teléfono se arma desde la base (mismos identificadores)", F && F.predios.map((p) => p.id).join());
+    const etq = await page.evaluate(() => { const ant = { predios: [{ id: "pred_a", nombre: "A", prefijo: "QA", sectores: [{ id: "sec_a1", n: "S1", d: "", recursos: [{ id: "rec_1", codigo: "S1-C1", tipo: "colmena", desde: "2026-12-21" }] }] }] };
+      const n = window.__fp.combinarFicha([{ id: "pred_a", org_id: "emp_x", sectores: [{ id: "sec_a1", codigo: "S.1" }] }], ant, "2026-12-17T00:00:00Z"); const p = n.predios[0];
+      return p.prefijo === "QA" && p.sectores[0].recursos && p.sectores[0].recursos[0].codigo === "S1-C1"; });
+    check("ID", etq, "al actualizar la ficha desde la base se conservan el código de predio y los recursos de etiquetas (colmena, trampa, punto)");
     const opciones = await page.$$eval("#predio option", (o) => o.map((x) => x.value + "=" + x.textContent));
     check("A13", !opciones.some((x) => /org-a|piloto/.test(x)), "el predio sintético de la base no aparece", opciones.join(" | "));
     check("ID", opciones.includes("pred_a=Predio A (nombre oficial)"), "se conservan los nombres oficiales de la ficha (la base los escribe distinto)");

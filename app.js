@@ -494,7 +494,7 @@ async function historiaRecurso(rid) {
 async function abrirEtiqueta() {
   const e = FPResolver.parsear(location.hash); if (!e) return;
   history.replaceState(null, "", location.pathname + location.search); // leída una vez; recargar no la repite
-  const r = FPResolver.resolver(FICHA ? FICHA.predios : [], e); ETQ = r; ETQ_AVISO = ""; $("etqMsg").textContent = "";
+  const r = FPResolver.resolver(FICHA ? vigentes(FICHA) : [], e); ETQ = r; ETQ_AVISO = ""; $("etqMsg").textContent = "";
   if (r.estado !== "sin_predio" && !r.prueba) {
     const antes = PREDIOS.find((x) => x.id === state.predio);
     if (antes && antes.id !== r.predio.id) ETQ_AVISO = `Cambié el predio de <b>${esc(antes.nombre)}</b> a <b>${esc(r.predio.nombre)}</b>, porque la etiqueta es de ese predio.`;
@@ -1124,10 +1124,10 @@ function combinarFicha(base, anterior, ahora) {
   if (!enBase.length) return null; // sin predios reales con acceso: no se toca la ficha del teléfono
   const predios = enBase.map((b) => {
     const a = antP.get(b.id) || {}; const antS = new Map((a.sectores || []).map((s) => [s.id, s]));
-    const bs = (Array.isArray(b.sectores) ? b.sectores : []).map((s) => { const x = antS.get(s.id); return { id: s.id, n: x ? x.n : (s.codigo || s.nombre || "").replace(/^S\.(\d)/, "S$1"), d: x ? x.d || "" : (s.superficie_ha ? String(s.superficie_ha).replace(".", ",") + " ha" : ""), ...(x ? {} : { nuevo: true }) }; });
+    const bs = (Array.isArray(b.sectores) ? b.sectores : []).map((s) => { const x = antS.get(s.id); return { id: s.id, n: x ? x.n : (s.codigo || s.nombre || "").replace(/^S\.(\d)/, "S$1"), d: x ? x.d || "" : (s.superficie_ha ? String(s.superficie_ha).replace(".", ",") + " ha" : ""), ...(x && x.recursos && x.recursos.length ? { recursos: x.recursos } : {}), ...(x ? {} : { nuevo: true }) }; });
     const ids = new Set(bs.map((s) => s.id));
     const ret = (a.sectores || []).filter((s) => !ids.has(s.id)).map((s) => ({ id: s.id, n: s.n, d: s.d || "", retirado: true }));
-    return { id: b.id, nombre: a.nombre || b.nombre || b.codigo, org_id: b.org_id || a.org_id || null, ...(a.ubicacion ? { ubicacion: a.ubicacion } : {}), sectores: [...bs, ...ret], ...(a.id ? {} : { nuevo: true }) };
+    return { id: b.id, nombre: a.nombre || b.nombre || b.codigo, org_id: b.org_id || a.org_id || null, ...(a.prefijo ? { prefijo: a.prefijo } : {}), ...(a.ubicacion ? { ubicacion: a.ubicacion } : {}), sectores: [...bs, ...ret], ...(a.id ? {} : { nuevo: true }) };
   });
   const idsB = new Set(predios.map((p) => p.id));
   for (const a of ant) if (!idsB.has(a.id) && !SINTETICO(a)) predios.push({ ...a, retirado: true });
