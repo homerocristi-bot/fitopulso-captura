@@ -40,8 +40,6 @@ jobs:
       - name: Extremo a extremo
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/e2e.cjs
-        env:
-          PW_CHANNEL: chromium
       - name: Ficha, contexto por archivo y actualización (D2)
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/d2.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/d2"

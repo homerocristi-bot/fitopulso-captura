@@ -138,7 +138,8 @@ function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.
     const man = JSON.parse(fs.readFileSync(path.join(OUT, "z/manifiesto.json")));
     check(man.ficha?.sha256 && man.registros.length === 4, "el paquete lleva la huella de la ficha y los 4 registros (2 anteriores + 2 nuevos)");
     const regsAntes = await page.evaluate(() => window.__fp.allRegs());
-    await page.click("#diag summary"); await page.click("#borrarTodo"); await page.fill("#confBorrar", "BORRAR"); await page.click("#okBorrar");
+    await page.evaluate(() => { document.getElementById("diag").open = true; }); // sin clic: en Actions el <details> intercepta el clic de su <summary>
+    await page.click("#borrarTodo"); await page.fill("#confBorrar", "BORRAR"); await page.click("#okBorrar");
     await page.waitForFunction(() => window.__fp.allRegs().then((r) => r.length === 0));
     await page.setInputFiles("#fImport", zip); await page.waitForFunction(() => /Recuperación verificada/.test(document.getElementById("respMsg").textContent), null, { timeout: 20000 });
     const regsDesp = await page.evaluate(() => window.__fp.allRegs());

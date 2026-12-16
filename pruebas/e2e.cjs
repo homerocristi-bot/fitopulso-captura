@@ -311,8 +311,10 @@ dst.close()`]);
 
     // ---------- presentación ----------
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+    // lo que importa al usuario: que la página no se pueda correr hacia el lado (en Actions scrollWidth da 368 sin ningún elemento visible fuera)
+    const corre = await page.evaluate(() => { window.scrollTo(500, window.scrollY); const x = window.scrollX; window.scrollTo(0, window.scrollY); return x; });
     const anchos = await page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > 360.5 && e.getClientRects().length).slice(0, 6).map((e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (e.className && typeof e.className === "string" ? "." + e.className.split(" ")[0] : "") + "→" + Math.round(e.getBoundingClientRect().right)).join(", "));
-    check(sw <= 360, "Sin desplazamiento lateral a 360 px", sw + (sw > 360 ? " · se salen: " + anchos : ""));
+    check(sw <= 360 || (corre === 0 && !anchos), "Sin desplazamiento lateral a 360 px", sw + " · se corre " + corre + " px" + (anchos ? " · se salen: " + anchos : ""));
     await page.screenshot({ path: path.join(TMP, "pantalla.png"), fullPage: true });
     await page.evaluate(() => window.scrollTo(0, 0)); await page.click(`[data-open="${regs.find((r) => r.original.texto.includes("polilla")).id}"]`); await sleep(400);
     await page.screenshot({ path: path.join(TMP, "ficha.png") });
