@@ -7,7 +7,7 @@ const fs = require("fs"), path = require("path"), crypto = require("crypto"), os
 const { spawn } = require("child_process");
 const APP = path.resolve(__dirname, ".."), OUT = path.resolve(process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), "fp-resolver-")));
 fs.mkdirSync(OUT, { recursive: true });
-const URL_APP = "http://localhost:8093/";
+const URL_APP = "http://localhost:8096/";
 let ok = 0, mal = 0;
 const check = (c, n, det = "") => { if (c) ok++; else mal++; console.log(`${c ? "PASA" : "FALLA"} · ${n}${det !== "" ? " · " + det : ""}`); };
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
@@ -22,7 +22,7 @@ const dup = R.resolver([{ prefijo: "AA", sectores: [] }, { prefijo: "AA", sector
 check(dup.estado === "sin_predio" && dup.multiples, "un prefijo repetido en la ficha no se adivina");
 
 let srv = null;
-function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.server", "8093", "--bind", "127.0.0.1"], { cwd: dir, stdio: "ignore" }); return sleep(900); }
+function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.server", "8096", "--bind", "127.0.0.1"], { cwd: dir, stdio: "ignore" }); return sleep(900); }
 (async () => {
   const sect = (pre, n) => ({ id: `sec_${pre}-${n}`, n: "S" + n, d: "" });
   const ficha = { formato: "fitopulso-ficha-v1", generada: "2026-12-17T12:00:00Z", origen: "registro de identidades (sintético de prueba)",
