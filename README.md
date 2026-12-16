@@ -1,4 +1,24 @@
-# FitoPulso Captura
+# FitoPulso NG (antes «FitoPulso Captura»)
+
+**Una sola app**: la ficha de cada predio (lo que la base FitoPulso sabe de él) y la captura en terreno sin conexión, con un único acceso.
+Es la misma app instalada de siempre, en la misma dirección: se actualiza con «Actualizar», sin reinstalar y sin mover los datos del teléfono.
+
+## App única (NG-UNI, 2026.12.17-u1)
+- **Una sola elección de predio y sector** (arriba, «1. Predio y sector») gobierna la captura y la ficha del predio; elegir un sector en la ficha lo elige también para la captura.
+- **Ficha del predio** (`central.js`, `analisis.js`, `respuestas.js`, traídos de la app piloto sin cambios de fondo): Inicio del día, Buscar, Ficha con paneles
+  (Resumen, Análisis, Línea de tiempo; Informes y Chat previstos), hoja para el encargado por WhatsApp y lector de sus respuestas. Solo LEE la base
+  (`public.app_*`, con RLS); sin señal muestra lo último consultado, con su hora.
+- **Acceso único** (`sesion.js`, compilado desde `fuente-sesion/` con el cliente de sesión de Supabase, sin base local ni sincronización): misma
+  sesión que la app piloto. Sin sesión la captura y el respaldo funcionan completos.
+- **Ficha de predios desde la base**: con sesión y señal se arma con `app_predios()` (mismos identificadores que el registro maestro) y queda en el
+  teléfono para usarla sin señal. Se conservan los nombres y descripciones de la ficha anterior por identificador; lo que ya no viene de la base queda
+  «retirado» (no se elige, no se borra); los predios sintéticos (`org-…`) no se muestran. El archivo .json sigue como respaldo.
+- **Escritura en la base: ninguna.** Lo capturado sigue el camino probado: teléfono → tránsito cifrado → PC → puerta única `ng.incorporar_paquete`.
+- **Seguridad sin señal entre usuarios**: las consultas guardadas llevan el usuario en la clave y se borran al salir; el teléfono tiene una dueña
+  (la primera persona que entra) y otra persona no puede entrar sin antes borrar los datos del teléfono (Diagnóstico).
+- Pruebas: `node pruebas/union.cjs <dir-version-anterior> [salida]` (actualización sin pérdida, sin señal, acceso, ficha desde la base, seguridad,
+  reversión) y, con el núcleo local montado, `sh pruebas/correr-ficha.sh <puerto_pg> pruebas/central.cjs` (también `analisis.cjs` con
+  `NUCLEO_DB=ngla`, y `respuestas.cjs`).
 
 App web instalable (PWA) para capturar en terreno **sin conexión**: dictado con audio original, fotos, nota escrita y GPS,
 por predio y sector, con borrador estructurado para revisar.

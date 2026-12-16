@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>FitoPulso Captura</title>
-<meta name="description" content="Captura en terreno sin conexión: dictado con audio original, fotos y borrador para revisar.">
+<title>FitoPulso NG</title>
+<meta name="description" content="FitoPulso NG: la ficha de cada predio y la captura en terreno sin conexión (dictado con audio original, fotos, GPS), en una sola app.">
 <meta name="theme-color" content="#1f6b3a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -15,7 +15,7 @@
 <button type="button" class="franja falta" id="franja" aria-label="Predio y sector en que estás trabajando (toca para cambiarlo)"><span class="fl" aria-hidden="true">📍</span><b id="franjaTxt">— sin predio elegido —</b></button>
 <div class="wrap" id="app">
   <header>
-    <h1>Captura en terreno</h1>
+    <h1>FitoPulso NG</h1>
     <span id="net" class="pill on">Con conexión</span>
   </header>
   <div id="banner" class="banner" hidden></div>
@@ -40,6 +40,48 @@
       <label class="b" for="fFicha">Cargar ficha de predios<input id="fFicha" type="file" accept=".json,application/json"></label>
       <div id="fichaMsg" class="note" role="status"></div>
     </details>
+  </section>
+
+  <section class="card" aria-labelledby="h-central" id="secCentral">
+    <h2 id="h-central">Ficha del predio</h2>
+    <p class="note">Lo que la base FitoPulso sabe del predio y sector elegidos arriba, con tus permisos. Solo lectura. Sin señal muestra lo último consultado.</p>
+    <div class="row"><button class="b" id="ceRefrescar">Actualizar desde la base</button></div>
+    <div class="tabs" id="ceTabs" role="tablist">
+      <button role="tab" data-t="inicio" aria-selected="true">Inicio del día</button>
+      <button role="tab" data-t="buscar" aria-selected="false">Buscar</button>
+      <button role="tab" data-t="ficha" aria-selected="false">Ficha</button>
+    </div>
+    <p class="note" id="ceEstado" role="status"></p>
+    <div class="warnbox" id="ceClave" hidden>
+      <b id="ceClaveTit">Primera entrada: elige tu contraseña</b>
+      <span class="note" id="ceClaveTxt">Entraste con una contraseña temporal. Escribe una nueva que solo tú conozcas (mínimo 10 caracteres).</span>
+      <form id="ceClaveForm" action="#" method="post" autocomplete="on" onsubmit="return false">
+      <input type="text" id="ceClaveUsuario" name="username" autocomplete="username" readonly tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+      <input type="password" id="ceClave1" name="new-password" autocomplete="new-password" placeholder="Nueva contraseña" aria-label="Nueva contraseña">
+      <input type="password" id="ceClave2" name="confirm-password" autocomplete="new-password" placeholder="Repite la contraseña" aria-label="Repite la contraseña">
+      <div class="row"><button class="b p" id="ceClaveOk" type="submit">Guardar mi contraseña</button></div>
+      </form>
+      <span class="note" id="ceClaveMsg" role="status"></span>
+    </div>
+    <div id="ce-inicio"><div id="ceInicio" class="lista"></div>
+      <details class="more" id="waBox">
+        <summary>Respuestas del encargado (WhatsApp)</summary>
+        <p class="note">En WhatsApp abre el chat del encargado → ⋮ → Más → <b>Exportar chat</b> → <b>Incluir archivos</b> → guárdalo en el teléfono. Luego elígelo aquí (el .zip, o el .txt con sus fotos y audios).</p>
+        <label class="b" for="waArchivo" style="display:inline-block">Abrir chat exportado</label>
+        <input type="file" id="waArchivo" accept=".zip,.txt,image/*,audio/*,video/*,application/zip,text/plain" multiple hidden>
+        <p class="note" id="waMsg" role="status"></p>
+        <div id="waLista" class="lista"></div>
+      </details></div>
+    <div id="ce-buscar" hidden>
+      <div class="row"><input type="text" id="bqTexto" placeholder="Ej.: polilla S7" aria-label="Buscar" style="flex:1"><button class="b p" id="bqIr">Buscar</button></div>
+      <details class="more"><summary>Filtros</summary>
+        <label for="bqPredio">Predio</label><select id="bqPredio"></select>
+        <label for="bqTipo">Tipo</label><select id="bqTipo"><option value="">Todos</option><option value="observacion">Observaciones</option><option value="recomendacion">Recomendaciones</option><option value="documento">Documentos e informes</option><option value="analisis">Análisis</option><option value="medicion_suelo">Mediciones de suelo</option><option value="programacion">Órdenes</option><option value="ejecucion">Ejecuciones</option><option value="interpretacion">Interpretaciones</option><option value="nota">Notas</option></select>
+        <div class="row"><label style="flex:1">Desde <input type="date" id="bqDesde"></label><label style="flex:1">Hasta <input type="date" id="bqHasta"></label></div>
+      </details>
+      <div id="ceBuscar" class="lista"></div>
+    </div>
+    <div id="ce-ficha" hidden><div id="ceFicha" class="lista"></div></div>
   </section>
 
   <section class="card" aria-labelledby="h-obs">
@@ -84,7 +126,7 @@
   </section>
 
   <section class="card" aria-labelledby="h-resp">
-    <h2 id="h-resp">4. Respaldo y recuperación</h2>
+    <h2 id="h-resp">4. Respaldo, acceso y recuperación</h2>
     <p class="note" id="respEstado"></p>
     <p class="note" id="transitoEstado"></p>
     <button class="b p" id="respaldarAhora">Respaldar pendientes</button>
@@ -95,6 +137,18 @@
     </div>
     <p class="note">El paquete (.zip) lleva cada original intacto, los registros y un archivo <span class="mono">SHA256SUMS</span> para verificarlo en cualquier computador. Compártelo a Drive, correo o WhatsApp. Al recuperarlo, la app comprueba cada huella antes de aceptar un archivo.</p>
     <div id="respMsg" class="note" role="status" aria-live="polite"></div>
+    <details class="more" id="accBox">
+      <summary>Acceso a FitoPulso (tu usuario)</summary>
+      <form id="accForm" action="#" method="post" autocomplete="on" onsubmit="return false">
+      <label for="psCorreo">Usuario (correo)</label>
+      <input type="email" id="psCorreo" name="username" autocomplete="username">
+      <label for="psClave">Contraseña</label>
+      <input type="password" id="psClave" name="password" autocomplete="current-password">
+      <div class="row"><button class="b p" id="psEntrar" type="submit">Entrar</button><button class="b" id="psSalir" type="button" hidden>Salir</button></div>
+      </form>
+      <div class="row"><button class="b" id="psOlvido" type="button">Crear o cambiar mi contraseña por correo</button></div>
+      <div id="psMsg" class="note" role="status"></div>
+    </details>
     <details class="more" id="srvBox">
       <summary>Servidor de sincronización (opcional, de prueba)</summary>
       <label for="srvUrl">Dirección del servidor</label>
@@ -134,5 +188,9 @@
 <script src="transito.js"></script>
 <script src="resolver.js"></script>
 <script src="app.js"></script>
+<script src="sesion.js"></script>
+<script src="analisis.js"></script>
+<script src="central.js"></script>
+<script src="respuestas.js"></script>
 </body>
 </html>

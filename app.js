@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.17-1";
+const VERSION = "2026.12.17-u1";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -19,7 +19,10 @@ const PREDIOS_DEMO = [
 const OTRO = { id: "otro", nombre: "Otro predio (lo digo al dictar)", sectores: [] };
 const TODO = { id: "predio", n: "Todo el predio", d: "o lo digo al dictar" };
 let PREDIOS = [...PREDIOS_DEMO, OTRO], FICHA = null;
-function usarFicha(f) { FICHA = f; PREDIOS = [...(f ? f.predios : PREDIOS_DEMO), OTRO]; }
+/* Un sector o predio que ya no está en la base queda «retirado»: no se elige para registros nuevos, pero no se borra
+   (los registros antiguos guardan su propia copia del predio y sector). */
+const vigentes = (f) => f.predios.filter((p) => !p.retirado).map((p) => ({ ...p, sectores: p.sectores.filter((s) => !s.retirado) }));
+function usarFicha(f) { FICHA = f; PREDIOS = [...(f ? vigentes(f) : PREDIOS_DEMO), OTRO]; }
 const sectoresDe = (p) => [TODO, ...((p && p.sectores) || [])];
 /* Predio y sector elegidos en pantalla en este momento (el dictado puede cambiarlos después, al leerlo). */
 function selActual() {
@@ -106,10 +109,18 @@ function drawSel() {
   $("predio").innerHTML = (p ? "" : '<option value="" selected>— Elige el predio —</option>') + PREDIOS.map((x) => `<option value="${x.id}"${p && x.id === p.id ? " selected" : ""}>${esc(x.nombre)}</option>`).join("");
   $("predio").classList.toggle("falta", !p);
   if (p && !sectoresDe(p).some((s) => s.id === state.sector)) state.sector = TODO.id;
-  $("fichaEstado").innerHTML = FICHA ? `Ficha cargada: ${FICHA.predios.length} predio(s), ${FICHA.predios.reduce((n, x) => n + x.sectores.length, 0)} sectores · ${esc(fecha(FICHA.cargada))} · huella ${FICHA.sha256.slice(0, 8)}` : "Se muestran predios de <b>demostración</b>. Carga la ficha de tus predios (archivo .json de OneDrive) para usar los reales.";
+  $("fichaEstado").innerHTML = FICHA ? `Ficha ${FICHA.origen === "base" ? "tomada de la base FitoPulso" : "cargada desde archivo"}: ${vigentes(FICHA).length} predio(s), ${vigentes(FICHA).reduce((n, x) => n + x.sectores.length, 0)} sectores · ${esc(fecha(FICHA.cargada))} · huella ${FICHA.sha256.slice(0, 8)}` : "<b>Modo prueba:</b> se muestran predios de demostración. Entra con tu usuario (sección 4) para traer tus predios desde la base, o carga la ficha (archivo .json de OneDrive).";
   $("sectores").innerHTML = !p ? '<p class="note" id="sinPredio"><b>Elige el predio donde estás.</b> No hay predio por defecto: sin elegirlo no se guarda nada.</p>' : sectoresDe(p).map((s) => `<button class="chip" data-s="${s.id}" aria-pressed="${s.id === state.sector}">${esc(s.n)}<small>${esc(s.d)}</small></button>`).join("");
   dibujarFranja(p);
   try { localStorage.setItem("fp-sel", JSON.stringify({ predio: state.predio, sector: state.sector, dia: diaLocal() })); } catch (e) {}
+  // una sola elección de predio y sector gobierna la captura y la ficha del predio
+  try { document.dispatchEvent(new CustomEvent("fp:sel", { detail: { predio: p ? p.id : "", sector: state.sector } })); } catch (e) {}
+}
+/* La ficha del predio también puede cambiar el sector (o el predio) elegido: es la misma elección. */
+function elegir(predio, sector) {
+  if (!PREDIOS.some((x) => x.id === predio)) return false;
+  if (state.predio !== predio) state.lugarOk = null;
+  state.predio = predio; state.sector = sector || TODO.id; drawSel(); if (capturaPendiente()) persistirCaptura(); return true;
 }
 /* Franja fija arriba: siempre a la vista el predio y sector en que se está trabajando; al tocarla se vuelve a «1. Predio y sector». */
 function dibujarFranja(p) {
@@ -1036,7 +1047,7 @@ $("copiarDiag").onclick = async () => { try { await navigator.clipboard.writeTex
 $("borrarTodo").onclick = () => {
   $("dlgIn").innerHTML = `<h2>Borrar datos de este teléfono</h2><p>Se borran todos los registros y originales guardados aquí. Úsalo para probar la recuperación desde un paquete. Escribe <b>BORRAR</b> para confirmar.</p><input type="text" id="confBorrar" autocomplete="off"><div class="row"><button class="b danger" id="okBorrar">Borrar</button><button class="b" id="noBorrar">Cancelar</button></div>`;
   $("dlg").showModal(); $("noBorrar").onclick = () => $("dlg").close();
-  $("okBorrar").onclick = async () => { if ($("confBorrar").value.trim() !== "BORRAR") return; await tx(["registros", "originales"], "readwrite", (t) => { t.objectStore("registros").clear(); t.objectStore("originales").clear(); }); $("dlg").close(); render(); $("verRes").textContent = "Datos del teléfono borrados."; };
+  $("okBorrar").onclick = async () => { if ($("confBorrar").value.trim() !== "BORRAR") return; await tx(["registros", "originales"], "readwrite", (t) => { t.objectStore("registros").clear(); t.objectStore("originales").clear(); }); try { await window.__central?.olvidarTelefono?.(); } catch (e) {} $("dlg").close(); render(); $("verRes").textContent = "Datos del teléfono borrados (también la sesión y las consultas guardadas de la ficha)."; };
 };
 
 /* ================= instalación y actualizaciones ================= */
@@ -1100,7 +1111,39 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (recargado || state.rec || !habiaControl) return; recargado = true; location.reload(); });
 }
 
-/* ================= ficha de predios (identidades canónicas, solo en el teléfono) ================= */
+/* ================= ficha de predios (identidades canónicas, solo en el teléfono) =================
+   Fuente oficial: la base FitoPulso (app_predios, mismos identificadores que el registro maestro). Con sesión y señal la
+   ficha se arma desde la base y queda guardada en el teléfono para usarla sin señal. El archivo .json queda como respaldo.
+   Mientras la base no tenga los nombres y atributos oficiales de cada sector, se conservan los de la ficha anterior
+   (mismo identificador). Lo que ya no viene de la base queda «retirado», nunca se borra. Predios sintéticos (org-…) fuera. */
+const SINTETICO = (p) => !window.FP_MOSTRAR_PRUEBA && (/^org-/.test(String(p.org_id || "")) || /^org-/.test(String(p.id || ""))); // FP_MOSTRAR_PRUEBA: solo pruebas automáticas
+function combinarFicha(base, anterior, ahora) {
+  const ant = anterior && Array.isArray(anterior.predios) ? anterior.predios : [];
+  const antP = new Map(ant.map((p) => [p.id, p]));
+  const enBase = (base || []).filter((p) => p && p.id && !SINTETICO(p));
+  if (!enBase.length) return null; // sin predios reales con acceso: no se toca la ficha del teléfono
+  const predios = enBase.map((b) => {
+    const a = antP.get(b.id) || {}; const antS = new Map((a.sectores || []).map((s) => [s.id, s]));
+    const bs = (Array.isArray(b.sectores) ? b.sectores : []).map((s) => { const x = antS.get(s.id); return { id: s.id, n: x ? x.n : (s.codigo || s.nombre || "").replace(/^S\.(\d)/, "S$1"), d: x ? x.d || "" : (s.superficie_ha ? String(s.superficie_ha).replace(".", ",") + " ha" : ""), ...(x ? {} : { nuevo: true }) }; });
+    const ids = new Set(bs.map((s) => s.id));
+    const ret = (a.sectores || []).filter((s) => !ids.has(s.id)).map((s) => ({ id: s.id, n: s.n, d: s.d || "", retirado: true }));
+    return { id: b.id, nombre: a.nombre || b.nombre || b.codigo, org_id: b.org_id || a.org_id || null, ...(a.ubicacion ? { ubicacion: a.ubicacion } : {}), sectores: [...bs, ...ret], ...(a.id ? {} : { nuevo: true }) };
+  });
+  const idsB = new Set(predios.map((p) => p.id));
+  for (const a of ant) if (!idsB.has(a.id) && !SINTETICO(a)) predios.push({ ...a, retirado: true });
+  return { formato: "fitopulso-ficha-v1", generada: ahora, origen: "base", predios, acciones: (anterior && anterior.acciones) || [] };
+}
+const firmaFicha = (f) => JSON.stringify((f.predios || []).map((p) => [p.id, p.nombre, !!p.retirado, (p.sectores || []).map((s) => [s.id, s.n, s.d, !!s.retirado])]));
+let fichaLista; const fichaLeida = new Promise((r) => (fichaLista = r)); // la ficha guardada se lee al abrir la base local
+async function fichaDesdeBase(base) {
+  await fichaLeida; if (!idb) return { cambio: false };
+  const ahora = new Date().toISOString(); const nueva = combinarFicha(base, FICHA, ahora);
+  if (!nueva) return { cambio: false, motivo: "sin predios reales" };
+  if (FICHA && firmaFicha(FICHA) === firmaFicha(nueva)) return { cambio: false };
+  const txt = JSON.stringify(nueva); const ficha = { ...nueva, sha256: await shaTxt(txt), cargada: ahora, archivo: null, anterior: FICHA ? { sha256: FICHA.sha256, origen: FICHA.origen || "archivo" } : null };
+  await setAj("ficha", ficha); usarFicha(ficha); drawSel(); drawToques(); // la elección del día se conserva si el predio sigue vigente
+  return { cambio: true, predios: vigentes(ficha).length };
+}
 $("fFicha").onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try {
@@ -1120,7 +1163,7 @@ openDB().then(async (d) => {
   idb = d;
   dispositivo = await getAj("dispositivo", null); if (!dispositivo) { dispositivo = "tel-" + uid().slice(0, 8); await setAj("dispositivo", dispositivo); }
   $("srvUrl").value = await getAj("servidor", "");
-  usarFicha(await getAj("ficha", null)); drawSel(); drawToques();
+  usarFicha(await getAj("ficha", null)); drawSel(); drawToques(); fichaLista();
   await recuperarCaptura(); actualizarAvisoCaptura(); await ajustarVivo();
   const mv = location.hash.match(/^#vincular=([A-Za-z0-9_-]{20,})$/);
   if (mv) { await setAj(LLAVE_T, mv[1]); history.replaceState(null, "", location.pathname + location.search); $("respMsg").innerHTML = '<span class="ok">Teléfono vinculado al respaldo automático cifrado.</span>'; }
@@ -1136,5 +1179,5 @@ openDB().then(async (d) => {
   render(); net().then(autoSync); avisoProteccion(); iniciarGps(); setInterval(() => programarAutoRespaldo(1000), 600000);
   try { navigator.storage?.persist?.(); } catch (e) {}
 }).catch((e) => { $("fatal").hidden = false; $("fatal").textContent = "Este navegador no permite guardar datos aquí (" + (e?.message || e) + "). No uses esta vista para capturar."; $("guardar").disabled = true; });
-window.__fp = { autoRespaldo, transitoRevisar: async () => { await revisarLlegadaPC(await getAj(LLAVE_T, "")); render(); }, transitoCola: () => getAj(COLA_T, []), ficha: () => FICHA, allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), revisarLugar, diaLocal, grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura };
+window.__fp = { elegir, fichaDesdeBase, combinarFicha, sel: () => ({ predio: state.predio, sector: state.sector }), autoRespaldo, transitoRevisar: async () => { await revisarLlegadaPC(await getAj(LLAVE_T, "")); render(); }, transitoCola: () => getAj(COLA_T, []), ficha: () => FICHA, allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), revisarLugar, diaLocal, grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura };
 })();

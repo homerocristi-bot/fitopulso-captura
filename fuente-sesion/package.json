@@ -1,0 +1,9 @@
+{
+  "name": "fp-sesion",
+  "private": true,
+  "description": "Cliente de sesión de FitoPulso NG (solo inicio de sesión de Supabase; sin base local ni sincronización). Se compila a ../sesion.js",
+  "type": "module",
+  "scripts": { "build": "vite build" },
+  "dependencies": { "@supabase/auth-js": "2.120.1" },
+  "devDependencies": { "vite": "^8.4.1" }
+}

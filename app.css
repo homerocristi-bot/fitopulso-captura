@@ -93,3 +93,28 @@ select.falta{border:2px solid var(--soil);background:var(--soilbg);font-weight:6
 .etq-cod{font-size:1.6rem;letter-spacing:.02em}
 .etq-hist{margin:4px 0 0 18px;padding:0}
 .etiqueta{scroll-margin-top:56px}
+/* NG-INT-3 · pestañas del asesor */
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tabs button{font:inherit;font-size:15px;font-weight:600;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--leaf);color:var(--bg);border-color:var(--leaf)}
+#secCentral h3{font-size:16px;margin:6px 0 0}
+#secCentral input[type=date]{font:inherit;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#secCentral input[type=password],#accBox input[type=email],#accBox input[type=password]{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
+/* NG-ENT-1 · paneles de la ficha y análisis */
+.tabs.paneles{grid-template-columns:repeat(auto-fit,minmax(96px,1fr));margin:10px 0}
+.tabs.paneles button{font-size:14px}
+.tabs.paneles small{font-weight:400;font-size:11px;display:block}
+.item.previsto{border-style:dashed}
+.tabla-an{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;margin:8px 0}
+.tabla-an table{border-collapse:collapse;font-size:14px;width:100%}
+.tabla-an th,.tabla-an td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.tabla-an th:first-child,.tabla-an td:first-child{text-align:left;position:sticky;left:0;background:var(--bg)}
+.tabla-an th{font-size:13px;vertical-align:bottom}
+.tabla-an td.dud{background:#fdecea}
+.tabla-an abbr{text-decoration:none;margin-left:2px;cursor:help}
+.graf-an{width:100%;max-width:520px;height:auto;display:block}
+.graf-an .eje{stroke:var(--line)}.graf-an text{font-size:10px;fill:var(--muted)}
+.graf-an .ln{fill:none;stroke:var(--leaf);stroke-width:2}
+.graf-an .pt{fill:var(--leaf)}.graf-an .pt-ded{fill:var(--bg);stroke:var(--leaf);stroke-width:1.5}.graf-an .pt-dud{fill:#c0392b}
+#ceLugares,#anClases,#anParams{display:flex;flex-wrap:wrap;gap:6px}
+#ceLugares .chip,#anClases .chip,#anParams .chip{min-height:40px;padding:6px 12px}
