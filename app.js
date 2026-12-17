@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.17-u2";
+const VERSION = "2026.12.17-u4";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -1155,6 +1155,32 @@ $("fFicha").onchange = async (e) => {
     $("fichaMsg").innerHTML = `<span class="ok">Ficha cargada:</span> ${ficha.predios.length} predio(s). Los registros anteriores no cambian.`;
   } catch (err) { $("fichaMsg").innerHTML = `<span class="err">No se cargó la ficha: ${esc(err.message || err)}. Se siguen usando los predios anteriores.</span>`; }
 };
+
+/* ================= visor de fotos: tocar una miniatura la abre grande; + / − o pellizcar para acercar; doble toque alterna ================= */
+const visor = { z: 1 };
+function visorAjustar(z) {
+  const img = $("vImg"), caja = $("vCaja"); if (!img.naturalWidth) return;
+  const base = Math.min(caja.clientWidth / img.naturalWidth, caja.clientHeight / img.naturalHeight, 1);
+  const cx = (caja.scrollLeft + caja.clientWidth / 2) / (img.width || 1), cy = (caja.scrollTop + caja.clientHeight / 2) / (img.height || 1);
+  visor.z = Math.max(1, Math.min(8, z)); img.style.width = Math.round(img.naturalWidth * base * visor.z) + "px";
+  caja.style.placeItems = visor.z > 1 ? "start" : "center";
+  caja.scrollLeft = cx * img.width - caja.clientWidth / 2; caja.scrollTop = cy * img.height - caja.clientHeight / 2;
+}
+function abrirVisor(src) {
+  const img = $("vImg"); img.style.width = ""; $("visor").hidden = false; document.body.style.overflow = "hidden";
+  img.onload = () => visorAjustar(1); img.src = src; if (img.complete) visorAjustar(1);
+  if (!history.state || !history.state.visor) history.pushState({ visor: true }, ""); // «atrás» del teléfono cierra la foto
+}
+function cerrarVisor() { if ($("visor").hidden) return; $("visor").hidden = true; document.body.style.overflow = ""; $("vImg").removeAttribute("src"); }
+document.addEventListener("click", (e) => { const im = e.target.closest && e.target.closest(".att img"); if (im) { e.preventDefault(); abrirVisor(im.src); } });
+$("vMas").onclick = () => visorAjustar(visor.z * 1.6); $("vMenos").onclick = () => visorAjustar(visor.z / 1.6);
+$("vCerrar").onclick = () => { if (history.state && history.state.visor) history.back(); else cerrarVisor(); };
+$("vImg").ondblclick = () => visorAjustar(visor.z > 1 ? 1 : 2.5);
+addEventListener("popstate", cerrarVisor);
+(() => { let d0 = 0, z0 = 1; const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  $("vCaja").addEventListener("touchstart", (e) => { if (e.touches.length === 2) { d0 = dist(e.touches); z0 = visor.z; } }, { passive: true });
+  $("vCaja").addEventListener("touchmove", (e) => { if (e.touches.length === 2 && d0) { e.preventDefault(); visorAjustar(z0 * dist(e.touches) / d0); } }, { passive: false });
+  $("vCaja").addEventListener("touchend", (e) => { if (e.touches.length < 2) d0 = 0; }); })();
 
 /* ================= inicio ================= */
 $("ver").textContent = VERSION;

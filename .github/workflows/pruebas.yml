@@ -58,6 +58,9 @@ jobs:
       - name: Etiquetas QR/NFC (#e=prefijo.código → colmena, trampa, punto)
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/resolver.cjs "$RUNNER_TEMP/resolver"
+      - name: Visor de fotos (tocar la miniatura la abre grande, con zoom)
+        if: success() || failure()   # cada prueba corre aunque falle una anterior
+        run: node pruebas/visor.cjs "$RUNNER_TEMP/visor"
       - name: Respaldo automático cifrado (tránsito de prueba)
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/transito.cjs "$RUNNER_TEMP/transito"
