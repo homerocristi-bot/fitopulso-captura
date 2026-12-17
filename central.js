@@ -230,8 +230,11 @@
     el.innerHTML = '<p class="note">Consultando documentos…</p>';
     try {
       const { datos, en } = await rpc("app_fuentes", { p_lugar: c.lugar });
+      // copias de consulta registradas (E2): si la consulta falla o aún no existe en la base, los documentos se muestran igual
+      const copias = await rpc("app_copias_consulta", { p_lugar: c.lugar }).then((r) => r.datos || []).catch(() => []);
       if (panel !== "documentos" || !$("cePanel")) return;
-      docsAct = datos || [];
+      const porSha = Object.fromEntries(copias.map((x) => [x.sha_original, x.consulta]));
+      docsAct = (datos || []).map((d) => (porSha[d.sha256] ? Object.assign({}, d, { consulta: porSha[d.sha256] }) : d));
       if (!docsAct.length) { el.innerHTML = aviso(en) + '<p class="note">Todavía no hay documentos vinculados a este lugar en el núcleo.</p>'; return; }
       el.innerHTML = aviso(en) + `<p class="note">${docsAct.length} documento(s). El original oficial está en OneDrive; aquí se ve dónde y con qué huella.</p>` +
         GRUPOS.map(([g, t]) => { const xs = docsAct.map((d, i) => [d, i]).filter(([d]) => d.grupo === g); if (!xs.length) return "";

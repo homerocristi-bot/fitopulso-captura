@@ -1,6 +1,6 @@
 // NG-FUE-1 · Panel «Documentos» de la ficha: originales vinculados al predio/sector (app_fuentes real en Postgres local con RLS),
 // ruta oficial + huella, copia de consulta con enlace firmado, sin conexión y sin datos ajenos.
-// Correr con: NUCLEO_DB=ngl sh pruebas/correr-ficha.sh <puerto_pg> pruebas/documentos.cjs  (ngl + 95_app_fuentes.sql + datos_fuentes.sql)
+// Correr con: NUCLEO_DB=ngl sh pruebas/correr-ficha.sh <puerto_pg> pruebas/documentos.cjs  (ngl + 95_app_fuentes.sql + datos_fuentes.sql + 96b + copia registrada del informe aaaa…01)
 const { chromium } = require("playwright"); let n = 0, f = 0; const ok = (c, m) => { n++; if (!c) f++; console.log((c ? "✓ " : "✗ ") + m); };
 const URL = "http://localhost:8090/"; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function ready(p) { for (let i = 0; i < 100; i++) { if (await p.evaluate(async () => { try { await window.__fp.allRegs(); return !!window.__central; } catch (e) { return false; } })) return; await sleep(100); } }
@@ -27,9 +27,9 @@ const abrirDocs = async (p) => { await p.click('#cePaneles [data-panel="document
   ok(!(await docs(A.p)).some((x) => /ajeno/i.test(x)), "4 nada de otro predio u organización");
   ok(/Original: OneDrive\/Documentos\/FitoPulso_NG\/informes_agronomicos\/2026-12-09_jornada/.test(t) && /huella aaaa00000000…/.test(t), "5 cada documento dice dónde está el original oficial y su huella");
   ok(/2 dato\(s\) vinculado\(s\)/.test(t) && /(09|10) dic\.? 2026/.test(t), "6 informe con su fecha y los datos que se basan en él");
-  ok((await A.p.$$("#cePanel [data-abrir]")).length === 1 && /Abrir \(copia reducida\)/.test(t), "7 solo la foto con copia de consulta tiene «Abrir» (los demás, solo referencia)");
+  ok((await A.p.$$("#cePanel [data-abrir]")).length === 2 && /Abrir \(copia reducida\)/.test(t), "7 «Abrir» solo en el informe con copia registrada y en la foto reducida (los demás, solo referencia)");
   const [pop] = await Promise.all([A.c.waitForEvent("page"), A.p.click("#cePanel [data-abrir]")]); await sleep(800);
-  ok(/\/storage\/v1\/object\/sign\/consulta\/org-t\/aaaa0004\.jpg\?token=prueba-u-ana-0001/.test(pop.url()), "8 «Abrir» usa un enlace firmado de la copia privada, con la sesión de quien entra");
+  ok(/\/storage\/v1\/object\/sign\/consulta\/aaaa0{59}1\.pdf\?token=prueba-u-ana-0001/.test(pop.url()), "8 «Abrir» del informe usa un enlace firmado de su copia registrada (registro de copias), con la sesión de quien entra");
   await pop.close().catch(() => {});
   await A.p.click('#ceLugares [data-l="s2"]'); await A.p.waitForFunction(() => /S2 · Predio prueba/.test(document.getElementById("ceFicha").textContent), null, { timeout: 8000 }); await abrirDocs(A.p);
   ok((await docs(A.p)).sort().join("|") === "Analisis prueba.xlsx|foto_S2.jpg|suelo_S2_lab.pdf", "9 al elegir S2 muestra solo los documentos de S2");
