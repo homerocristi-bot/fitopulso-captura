@@ -120,7 +120,9 @@ const huellas = (page) => page.evaluate(async () => {
   await ctx.addInitScript((c) => { window.FP_TRANSITO_PRUEBA = c.t; window.FP_SESION_PRUEBA = c.s; }, { t: { spki, funcion: TRANSITO + "/transito" }, s: { api: SUPA, clave: "clave-de-prueba" } });
   const page = ctx.pages()[0] || await ctx.newPage(); const errores = []; page.on("pageerror", (e) => errores.push(e.message));
   const guardado = () => page.waitForFunction(() => /Guardado y verificado/.test(document.getElementById("msg").textContent), null, { timeout: 15000 });
-  const listo = () => page.waitForFunction(async () => { try { await window.__fp.allRegs(); return true; } catch (e) { return false; } }, null, { timeout: 20000 });
+  let abrirFicha = false; // desde que la persona abrió la ficha una vez, cada recarga la vuelve a abrir (la ficha parte cerrada)
+  const listo = async () => { await page.waitForFunction(async () => { try { await window.__fp.allRegs(); return true; } catch (e) { return false; } }, null, { timeout: 20000 });
+    if (abrirFicha) await page.evaluate(() => { const d = document.getElementById("fichaBox"); if (d) d.open = true; }); };
   const actualizar = async (vAnt) => {
     const u = await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update().then(() => "ok", (e) => "error " + e.message)));
     await page.waitForSelector("#actualizar", { timeout: 25000 }).catch(async (e) => { console.log("diag actualizar:", u, await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return JSON.stringify({ inst: !!r.installing, wait: !!r.waiting, act: r.active && r.active.scriptURL, ban: document.getElementById("banner").outerHTML.slice(0, 200) }); })); throw e; }); await page.click("#actualizar");
@@ -193,6 +195,9 @@ const huellas = (page) => page.evaluate(async () => {
     check("A13", regsTras.length === 3 && regsTras.some((r) => r.sector.id === "sec_ret" && r.sector.n === "Pimentón"), "el registro del sector retirado sigue en el teléfono con su sector");
     check("A13", (await page.evaluate(() => window.__fp.ficha().predios.find((p) => p.id === "pred_a").sectores.find((s) => s.id === "sec_ret"))).retirado === true, "el sector retirado queda marcado, no borrado");
     // una sola elección gobierna ficha y captura
+    check("A13", (await page.evaluate(() => document.getElementById("fichaBox").open)) === false && !(await page.isVisible("#ceTabs")), "la ficha del predio parte cerrada (desplegable) y no ocupa la pantalla");
+    await page.click("#fichaBox > summary"); abrirFicha = true;
+    check("A13", await page.isVisible("#ceTabs"), "al tocar «Ficha del predio» se despliega");
     await page.click('[data-s="sec_a1"]'); await page.click('#ceTabs [data-t="ficha"]');
     await page.waitForFunction(() => /MARCADOR-LINEA/.test(document.getElementById("ceFicha").textContent), null, { timeout: 8000 }).catch(() => {});
     const pressed = await page.$eval('#ceLugares [aria-pressed="true"]', (b) => b.dataset.l).catch(() => "");

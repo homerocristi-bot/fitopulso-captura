@@ -43,7 +43,8 @@
   </section>
 
   <section class="card" aria-labelledby="h-central" id="secCentral">
-    <h2 id="h-central">Ficha del predio</h2>
+    <details id="fichaBox">
+    <summary><h2 id="h-central" style="display:inline">Ficha del predio</h2> <span class="note">(toca para abrir o cerrar)</span></summary>
     <p class="note">Lo que la base FitoPulso sabe del predio y sector elegidos arriba, con tus permisos. Solo lectura. Sin señal muestra lo último consultado.</p>
     <div class="row"><button class="b" id="ceRefrescar">Actualizar desde la base</button></div>
     <div class="tabs" id="ceTabs" role="tablist">
@@ -82,6 +83,7 @@
       <div id="ceBuscar" class="lista"></div>
     </div>
     <div id="ce-ficha" hidden><div id="ceFicha" class="lista"></div></div>
+    </details>
   </section>
 
   <section class="card" aria-labelledby="h-obs">

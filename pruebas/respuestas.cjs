@@ -27,7 +27,7 @@ const local = (iso, min = 0) => { const d = new Date(new Date(iso).getTime() + m
 (async () => {
   const b = await chromium.launch();
   const c = await b.newContext({ viewport: { width: 400, height: 850 }, locale: "es-CL", timezoneId: "America/Santiago", acceptDownloads: true });
-  await c.addInitScript(() => { window.FP_MOSTRAR_PRUEBA = true; }); // el núcleo local de prueba usa organizaciones sintéticas (org-…)
+  await c.addInitScript(() => { window.FP_MOSTRAR_PRUEBA = true; addEventListener("DOMContentLoaded", () => { const d = document.getElementById("fichaBox"); if (d) d.open = true; }); }); // el núcleo local de prueba usa organizaciones sintéticas (org-…)
   await c.route("https://wa.me/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "WhatsApp simulado" }));
   const p = await c.newPage(); const errores = []; p.on("pageerror", (e) => errores.push(e.message));
   await p.goto(URL); for (let i = 0; i < 100 && !(await p.evaluate(() => !!window.__resp && !!window.__central)); i++) await sleep(100);

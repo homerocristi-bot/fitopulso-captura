@@ -5,7 +5,7 @@ const URL = "http://localhost:8090/"; const sleep = (ms) => new Promise((r) => s
 async function ready(p) { for (let i = 0; i < 100; i++) { if (await p.evaluate(async () => { try { await window.__fp.allRegs(); return !!window.__central; } catch (e) { return false; } })) return; await sleep(100); } }
 async function equipo(b, url = URL) {
   const c = await b.newContext({ viewport: { width: 400, height: 850 }, locale: "es-CL", timezoneId: "America/Santiago", permissions: ["clipboard-read", "clipboard-write"] });
-  await c.addInitScript(() => { window.FP_MOSTRAR_PRUEBA = true; }); // el núcleo local de prueba usa organizaciones sintéticas (org-…)
+  await c.addInitScript(() => { window.FP_MOSTRAR_PRUEBA = true; addEventListener("DOMContentLoaded", () => { const d = document.getElementById("fichaBox"); if (d) d.open = true; }); }); // el núcleo local de prueba usa organizaciones sintéticas (org-…)
   const p = await c.newPage(); const errores = []; p.on("pageerror", (e) => errores.push(e.message)); await p.goto(url); await ready(p); return { c, p, errores };
 }
 const elegirPredio = async (p, id = "pd-t") => { await p.waitForFunction((i) => [...document.querySelectorAll("#predio option")].some((o) => o.value === i), id, { timeout: 8000 }).catch(() => {}); if (await p.$(`#predio option[value="${id}"]`)) { await p.selectOption("#predio", id); await sleep(900); } };
