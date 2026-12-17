@@ -135,3 +135,5 @@ select.falta{border:2px solid var(--soil);background:var(--soilbg);font-weight:6
 .als{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 0 6px 30px}
 .alb{font:inherit;font-size:15px;min-width:44px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
 .alb[aria-pressed=true]{border:2px solid var(--leaf);background:var(--leafbg);font-weight:600}
+.item.doc .ruta{word-break:break-all;font-size:12px}
+.item.doc button{align-self:flex-start}

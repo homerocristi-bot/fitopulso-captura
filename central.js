@@ -4,7 +4,7 @@
    llevan su usuario en la clave, se borran al salir, y en este teléfono no puede entrar otra persona sin borrar sus datos.
    El predio y el sector son los mismos elegidos arriba para la captura (una sola elección). */
 (function () {
-  const VERSION = "central 2026.12.23-u5";
+  const VERSION = "central 2026.12.23-u6";
   const API = FPSesion.API_BASE, CLAVE = FPSesion.CLAVE_PUBLICA; // clave publicable del proyecto (no secreta)
   const $ = (id) => document.getElementById(id);
   const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -163,6 +163,7 @@
     { id: "resumen", nombre: "Resumen" },
     { id: "analisis", nombre: "Análisis" },
     { id: "linea", nombre: "Línea de tiempo" },
+    { id: "documentos", nombre: "Documentos" },
     { id: "informes", nombre: "Informes", previsto: true },
     { id: "chat", nombre: "Chat FitoPulso", previsto: true },
   ];
@@ -194,7 +195,7 @@
     panel = id; localStorage.setItem("fp-central-panel", id);
     for (const b of document.querySelectorAll("#cePaneles [data-panel]")) b.setAttribute("aria-selected", b.dataset.panel === id);
     const el = $("cePanel"); if (!el) return;
-    ({ resumen: panelResumen, analisis: panelAnalisis, linea: panelLinea, informes: panelInformes, chat: panelChat }[id] || panelResumen)(el);
+    ({ resumen: panelResumen, analisis: panelAnalisis, linea: panelLinea, documentos: panelDocumentos, informes: panelInformes, chat: panelChat }[id] || panelResumen)(el);
   }
   function panelResumen(el) {
     const fv = (fichaAct && fichaAct.ficha) || {};
@@ -217,6 +218,42 @@
       const pintar = () => { el.innerHTML = aviso(P && P.en) + FPAnalisis.html(P, Object.assign({ lugar: c.lugar }, estadoAn)); FPAnalisis.conectar(el, estadoAn, (n) => { estadoAn = { clase: n.clase, param: n.param }; pintar(); }); };
       pintar();
     } catch (e) { falla(el, e); }
+  }
+  /* Documentos (NG-FUE-1): los originales vinculados a los datos de este predio o sector (app_fuentes, solo lectura, RLS).
+     El original oficial queda en OneDrive (ruta + huella). Si existe copia de consulta privada (PDF aprobados, fotos reducidas),
+     se abre con un enlace firmado que dura 5 minutos; la copia tiene su propia huella y apunta al original. */
+  const GRUPOS = [["informe", "Informes aprobados"], ["analisis", "Análisis de laboratorio"], ["planilla", "Planillas"], ["foto", "Fotos"], ["audio", "Audios"], ["documento", "Otros documentos"], ["datos", "Datos y respaldos"]];
+  const kb = (b) => (!b ? "" : b >= 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(b / 1024)) + " KB");
+  let docsAct = [];
+  async function panelDocumentos(el) {
+    const c = contexto(); if (!c) return;
+    el.innerHTML = '<p class="note">Consultando documentos…</p>';
+    try {
+      const { datos, en } = await rpc("app_fuentes", { p_lugar: c.lugar });
+      if (panel !== "documentos" || !$("cePanel")) return;
+      docsAct = datos || [];
+      if (!docsAct.length) { el.innerHTML = aviso(en) + '<p class="note">Todavía no hay documentos vinculados a este lugar en el núcleo.</p>'; return; }
+      el.innerHTML = aviso(en) + `<p class="note">${docsAct.length} documento(s). El original oficial está en OneDrive; aquí se ve dónde y con qué huella.</p>` +
+        GRUPOS.map(([g, t]) => { const xs = docsAct.map((d, i) => [d, i]).filter(([d]) => d.grupo === g); if (!xs.length) return "";
+          return `<h3>${esc(t)} <small class="note">(${xs.length})</small></h3>` + xs.map(([d, i]) => `<div class="item doc" data-doc="${i}"><b>${esc(d.nombre)}</b>` +
+            `<span class="note">${esc(fecha(d.fecha))}${(d.lugares || []).length ? " · " + esc(d.lugares.join(", ")) : ""} · ${d.datos} dato(s) vinculado(s)${d.bytes ? " · " + kb(d.bytes) : ""}</span>` +
+            (d.consulta && d.consulta.ruta ? `<button type="button" data-abrir="${i}">Abrir${d.consulta.reducida ? " (copia reducida)" : ""}</button>` : d.uri ? `<a href="${esc(d.uri)}" target="_blank" rel="noopener">Abrir</a>` : "") +
+            `<span class="note ruta">Original: ${esc(d.ruta)} · huella ${esc(String(d.sha256).slice(0, 12))}…</span></div>`).join(""); }).join("");
+      el.onclick = (e) => { const b = e.target.closest("[data-abrir]"); if (b) abrirCopia(docsAct[+b.dataset.abrir], b); };
+    } catch (e) { falla(el, e); }
+  }
+  async function abrirCopia(d, btn) {
+    const w = window.open("", "_blank"); // se abre ya (en el toque) para que el teléfono no lo bloquee; la dirección llega después
+    const m = btn.parentElement.querySelector(".msg") || btn.insertAdjacentElement("afterend", Object.assign(document.createElement("span"), { className: "note msg" }));
+    try {
+      const token = await FPSesion.token(); if (!token) throw new Error("sin señal o sesión vencida: el documento no se puede abrir ahora");
+      const ruta = String(d.consulta.ruta).split("/").map(encodeURIComponent).join("/");
+      const r = await fetch(API + "/storage/v1/object/sign/" + encodeURIComponent(d.consulta.bucket || "consulta") + "/" + ruta, { method: "POST", headers: { apikey: CLAVE, authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ expiresIn: 300 }) });
+      const b = await r.json().catch(() => null);
+      if (!r.ok || !b || !(b.signedURL || b.signedUrl)) throw new Error((b && (b.message || b.error)) || "no se pudo abrir (" + r.status + ")");
+      const url = API + "/storage/v1" + (b.signedURL || b.signedUrl);
+      if (w) w.location.href = url; else location.href = url; m.textContent = "";
+    } catch (e) { if (w) w.close(); m.textContent = e.message || String(e); }
   }
   function panelInformes(el) {
     const fv = (fichaAct && fichaAct.ficha) || {};
