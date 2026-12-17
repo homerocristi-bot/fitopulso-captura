@@ -19,7 +19,7 @@ const cab = (p) => p.$$eval(".tabla-an thead th", (t) => t.map((c) => c.childNod
   const b = await chromium.launch(); const A = await equipo(b); const p = A.p;
   await entrar(p, "ana"); await p.click('#ceTabs [data-t="ficha"]'); await esperar(p, "Resumen", "#ceFicha");
   const pan = await p.$$eval("#cePaneles [data-panel]", (x) => x.map((b) => b.textContent));
-  ok(pan.join("|") === "Resumen|Análisis|Línea de tiempo|Informes (previsto)|Chat FitoPulso (previsto)", "1 la ficha trae sus paneles: Resumen, Análisis, Línea de tiempo e Informes/Chat como previstos");
+  ok(pan.join("|") === "Resumen|Análisis|Línea de tiempo|Documentos|Informes (previsto)|Chat FitoPulso (previsto)", "1 la ficha trae sus paneles: Resumen, Análisis, Línea de tiempo, Documentos e Informes/Chat como previstos");
   ok(/Lo más reciente/.test(await p.textContent("#cePanel")), "2 abre en Resumen con lo más reciente del predio");
   // Análisis de todo el predio
   const t0 = Date.now(); await p.click('#cePaneles [data-panel="analisis"]'); await esperar(p, "análisis, del más reciente"); const ms = Date.now() - t0;

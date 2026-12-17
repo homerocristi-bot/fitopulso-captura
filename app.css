@@ -126,3 +126,5 @@ select.falta{border:2px solid var(--soil);background:var(--soilbg);font-weight:6
 #visor .vbar button{font:inherit;font-size:20px;min-width:48px;min-height:48px;border-radius:10px;border:1px solid #555;background:#222;color:#fff}
 #visor .vcaja{flex:1;overflow:auto;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;display:grid;place-items:center}
 #visor img{display:block;max-width:none;user-select:none;-webkit-user-drag:none}
+.item.doc .ruta{word-break:break-all;font-size:12px}
+.item.doc button{align-self:flex-start}
