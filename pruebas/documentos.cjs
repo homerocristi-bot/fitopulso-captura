@@ -6,7 +6,7 @@ const URL = "http://localhost:8090/"; const sleep = (ms) => new Promise((r) => s
 async function ready(p) { for (let i = 0; i < 100; i++) { if (await p.evaluate(async () => { try { await window.__fp.allRegs(); return !!window.__central; } catch (e) { return false; } })) return; await sleep(100); } }
 async function equipo(b) {
   const c = await b.newContext({ viewport: { width: 400, height: 850 }, locale: "es-CL", timezoneId: "America/Santiago" });
-  await c.addInitScript(() => { window.FP_MOSTRAR_PRUEBA = true; });
+  await c.addInitScript(() => { window.FP_MOSTRAR_PRUEBA = true; addEventListener("DOMContentLoaded", () => { const d = document.getElementById("fichaBox"); if (d) d.open = true; }); });
   const p = await c.newPage(); const errores = []; p.on("pageerror", (e) => errores.push(e.message)); await p.goto(URL); await ready(p); return { c, p, errores };
 }
 async function entrar(p, u) {
