@@ -84,7 +84,7 @@ function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.
     await page.waitForFunction(() => /Ficha cargada/.test(document.getElementById("fichaMsg").textContent));
     const opciones = await page.$$eval("#predio option", (o) => o.map((x) => x.value).filter(Boolean)); // "" = «— Elige el predio —» (sin predio por defecto desde 2026.12.15-1)
     await page.selectOption("#predio", "pred_prueba-1");
-    check(JSON.stringify(opciones) === JSON.stringify(["pred_prueba-1", "pred_prueba-2", "otro"]), "con la ficha se eligen los predios canónicos (más «Otro predio, lo digo al dictar»)", opciones.join(","));
+    check(JSON.stringify(opciones) === JSON.stringify(["pred_prueba-1", "pred_prueba-2", "varios", "otro"]), "con la ficha se eligen los predios canónicos (más «Varios, general o sin asignar» y «Otro predio, lo digo al dictar»)", opciones.join(","));
     const chips = await page.$$eval("#sectores [data-s]", (o) => o.map((x) => x.dataset.s));
     check(chips[0] === "predio" && chips.includes("sec_prueba-10"), "sectores canónicos y la opción «Todo el predio»", chips.join(","));
     await page.setInputFiles("#fFicha", { name: "mala.json", mimeType: "application/json", buffer: Buffer.from('{"formato":"otra"}') });

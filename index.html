@@ -92,6 +92,7 @@
       <button class="b big p" id="dictar" aria-pressed="false">🎙 Dictar</button>
       <label class="b big" for="fFoto">📷 Foto<input id="fFoto" type="file" accept="image/*" capture="environment"></label>
     </div>
+    <button class="b" id="consulta" type="button">📋 Consulta recibida: pegar mensaje</button>
     <div class="row" id="toques" role="group" aria-label="Toque rápido"></div>
     <div id="toqueMsg" class="note" role="status" aria-live="polite"></div>
     <div id="grabando" class="recbox" hidden>
@@ -113,7 +114,11 @@
       <label class="chk"><input type="checkbox" id="optGps" checked> Guardar el GPS de cada dictado y foto tomada aquí (las fotos importadas no reciben el GPS de este momento)</label>
     </details>
     <div class="att" id="adjuntos"></div>
-    <label for="texto">Nota escrita (opcional)</label>
+    <div id="recibidoBox" class="warnbox" hidden>
+      <div class="etq-top"><b>📩 Consulta recibida</b><button type="button" class="b" id="recQuitar" aria-label="No es una consulta">✕</button></div>
+      <div class="rowbig"><select id="recCanal" aria-label="Por dónde llegó"></select><input type="text" id="recDe" placeholder="¿Quién consulta?" aria-label="Quién consulta (opcional)" autocomplete="off"></div>
+    </div>
+    <label for="texto" id="textoLbl">Nota escrita (opcional)</label>
     <textarea id="texto" placeholder="Escribe o usa el micrófono del teclado. Ejemplo: en el sector 2 hay que eliminar brotes y bajar plantas; se ve polilla del tomate en hojas, no hay daño en fruta; Brix 5,2."></textarea>
     <div class="row"><button class="b p" id="guardar">Guardar en el teléfono</button><button class="b" id="limpiar">Descartar</button></div>
     <div id="enCurso" class="note ok" hidden></div>

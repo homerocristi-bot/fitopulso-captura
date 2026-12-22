@@ -18,7 +18,7 @@ const texto = (p, s) => p.textContent(s);
   ok(/Entra con tu usuario/.test(await texto(A.p, "#secCentral")), "1 sin sesión pide entrar, sin errores");
   await entrar(A.p, "ana");
   await A.p.waitForFunction(() => /Para el encargado/.test(document.getElementById("ceInicio").textContent), null, { timeout: 8000 }).catch(() => {});
-  ok((await A.p.$$eval("#predio option", (o) => o.filter((x) => x.value && x.value !== "otro").map((x) => x.textContent))).join() === "Predio prueba", "2 al entrar, los predios del teléfono son solo los con acceso (tomados de la base)");
+  ok((await A.p.$$eval("#predio option", (o) => o.filter((x) => x.value && x.value !== "otro" && x.value !== "varios").map((x) => x.textContent))).join() === "Predio prueba", "2 al entrar, los predios del teléfono son solo los con acceso (tomados de la base)");
   const ini = await texto(A.p, "#ceInicio");
   ok(/Último informe/.test(ini) && /Novedades desde/.test(ini), "3 Inicio muestra último informe y novedades desde esa fecha");
   ok((await A.p.$$("#ceTareas input")).length === 2, "4 hoja del encargado con las 2 decisiones de la última visita");
