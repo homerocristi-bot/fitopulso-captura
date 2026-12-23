@@ -49,7 +49,7 @@ const hoy = new Date(), dd = (d, h) => { const x = new Date(+hoy - d * 864e5); r
   const PNG = (s) => ({ n: s + ".png", b: Buffer.concat([Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"), Buffer.from(s)]).toString("base64") });
   const enviar = async (t) => { if (t) await p.fill("#flTxt", t); await p.click("#flEnviar"); await p.waitForFunction(() => /Respuesta anotada/.test((document.getElementById("dmsg") || {}).textContent || "")); };
   const cerrar = () => p.click("#cerrar"), foto = (nom) => p.locator("#dlg").screenshot({ path: `${OUT}/${nom}.png` });
-  const ficha = async (l) => { await p.click('#ceTabs [data-t="ficha"]'); await p.waitForSelector("#ceLugares"); await p.click(`#ceLugares [data-l="${l}"]`); await sleep(900); await p.click('#cePaneles [data-panel="resumen"]'); await sleep(200); return (await p.$("#ceConsultas")) ? p.textContent("#ceConsultas") : ""; };
+  const ficha = async (l) => { await p.click('#ceTabs [data-t="ficha"]'); await p.waitForSelector("#ceLugares"); await p.click(`#ceLugares [data-l="${l}"]`); await sleep(900); await p.click('#cePaneles [data-panel="pendientes"]'); await sleep(200); return (await p.$("#ceConsultas")) ? p.textContent("#ceConsultas") : ""; };
   const zip = async (nom) => { const s = await p.evaluate(async () => { const { zip } = await window.__fp.crearPaquete(); let s = ""; for (const b of new Uint8Array(await zip.arrayBuffer())) s += String.fromCharCode(b); return btoa(s); }); const z = `${OUT}/${nom}.zip`; fs.writeFileSync(z, Buffer.from(s, "base64")); return z; };
   const cuenta = { A: [], B: [] }, accion = async (caso, que, hacer) => { cuenta[caso].push(que); return hacer(); };
 

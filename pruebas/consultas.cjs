@@ -42,7 +42,13 @@ const MENSAJE = "Hola 👋, en el sector 1 hay manchas en las hojas.\n¿Hay que 
     check(r1.lecturas.length === 0, "«¿hay que aplicar azufre o eliminar brotes?» NO se convierte en labor ni recomendación");
     check(await p.isHidden("#recibidoBox") && (await p.textContent("#textoLbl")) === "Nota escrita (opcional)", "después de guardar, la siguiente nota vuelve a ser propia");
     check(/1 consulta\(s\) sin responder/.test(await p.textContent("#resumen")), "la lista avisa que hay una consulta sin responder");
-    await p.click("#consulta"); await p.selectOption("#recCanal", "telefono"); await p.selectOption("#predio", "varios"); await p.fill("#texto", "Llamada: pregunta por riego."); await sleep(700); await p.evaluate(() => window.__fp.esperar());
+    await p.click("#consulta"); await sleep(400);
+    check(await p.inputValue("#texto") === "" && /No pegué lo copiado/.test(await p.textContent("#msg")), "el mismo mensaje copiado, ya guardado, no se vuelve a pegar solo (se puede pegar a mano)");
+    await p.click("#recQuitar"); await p.evaluate((t) => navigator.clipboard.writeText(t), "Otro mensaje sintético para descartar"); await p.click("#consulta"); await sleep(400);
+    check(await p.inputValue("#texto") === "Otro mensaje sintético para descartar", "un mensaje nuevo copiado sí se pega solo");
+    await p.click("#limpiar"); await p.click("#okDesc"); await sleep(300); await p.click("#consulta"); await sleep(400);
+    check(await p.inputValue("#texto") === "", "un mensaje descartado no reaparece al tocar de nuevo «Consulta recibida»");
+    await p.selectOption("#recCanal", "telefono"); await p.selectOption("#predio", "varios"); await p.fill("#texto", "Llamada: pregunta por riego."); await sleep(700); await p.evaluate(() => window.__fp.esperar());
     await p.reload(); await p.waitForFunction(() => /recuperó/.test(document.getElementById("msg").textContent));
     check(await p.inputValue("#recCanal") === "telefono" && await p.isVisible("#recibidoBox"), "si la app se cierra a medias, se recupera como consulta telefónica");
     const r2 = await guardar(p); check(r2.original.recibido.canal === "telefono" && r2.alcances[0].tipo === "sin_asignar", "una llamada puede quedar sin asignar y clasificarse después");

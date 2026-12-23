@@ -17,10 +17,10 @@ const filas = (p) => p.$$eval(".tabla-an tbody tr", (t) => t.map((r) => [...r.ce
 const cab = (p) => p.$$eval(".tabla-an thead th", (t) => t.map((c) => c.childNodes[0].textContent));
 (async () => {
   const b = await chromium.launch(); const A = await equipo(b); const p = A.p;
-  await entrar(p, "ana"); await p.click('#ceTabs [data-t="ficha"]'); await esperar(p, "Resumen", "#ceFicha");
+  await entrar(p, "ana"); await p.click('#ceTabs [data-t="ficha"]'); await esperar(p, "Pendientes", "#ceFicha");
   const pan = await p.$$eval("#cePaneles [data-panel]", (x) => x.map((b) => b.textContent));
-  ok(pan.join("|") === "Resumen|Análisis|Línea de tiempo|Documentos|Informes (previsto)|Chat FitoPulso (previsto)", "1 la ficha trae sus paneles: Resumen, Análisis, Línea de tiempo, Documentos e Informes/Chat como previstos");
-  ok(/Lo más reciente/.test(await p.textContent("#cePanel")), "2 abre en Resumen con lo más reciente del predio");
+  ok(pan.join("|") === "Pendientes|Visitas|Análisis|Documentos", "1 la ficha trae sus cuatro botones: Pendientes, Visitas, Análisis y Documentos");
+  ok(/Consultas sin responder/.test(await p.textContent("#cePanel")), "2 abre en Pendientes");
   // Análisis de todo el predio
   const t0 = Date.now(); await p.click('#cePaneles [data-panel="analisis"]'); await esperar(p, "análisis, del más reciente"); const ms = Date.now() - t0;
   const base = await rpc("app_analisis", { p_predio: "pd-t" });
@@ -60,18 +60,17 @@ const cab = (p) => p.$$eval(".tabla-an thead th", (t) => t.map((c) => c.childNod
   // Contexto común para las herramientas futuras
   const ctx = await p.evaluate(() => window.__central.contexto());
   ok(ctx.predio === "pd-t" && ctx.lugar === "s10" && ctx.sector && ctx.sector.codigo === "S10", "18 un solo contexto (predio + sector) disponible para los demás paneles");
-  // Previstos, sin IA ni gasto
-  await p.click('#cePaneles [data-panel="informes"]'); const inf = await p.textContent("#cePanel");
-  ok(/previsto/.test(inf) && /2 hojas/.test(inf) && /No usa inteligencia artificial/.test(inf), "19 Informes: espacio previsto, explica qué hará, sin IA ni gasto");
-  await p.click('#cePaneles [data-panel="chat"]'); const ch = await p.textContent("#cePanel");
-  ok(/previsto/.test(ch) && /No está activo/.test(ch) && /costo/.test(ch), "20 Chat FitoPulso: previsto, inactivo hasta autorizar el modelo (costo)");
-  await p.click('#cePaneles [data-panel="linea"]'); await esperar(p, "Línea de tiempo");
-  ok(/Línea de tiempo/.test(await p.textContent("#cePanel")), "21 Línea de tiempo del sector sigue disponible");
+  // Informes y Chat (previstos) salieron de la ficha hasta que funcionen (director 23-12)
+  ok(!(await p.$('#cePaneles [data-panel="informes"]')) && !(await p.$('#cePaneles [data-panel="chat"]')), "19 Informes y Chat ya no aparecen como botones sin función");
+  await p.click('#cePaneles [data-panel="visitas"]'); await sleep(400);
+  ok(/visita|informe/i.test(await p.textContent("#cePanel")), "20 Visitas del sector disponible");
+  await p.click('#cePaneles [data-panel="pendientes"]'); await sleep(300);
+  ok(/Recomendado que no consta como aplicado/.test(await p.textContent("#cePanel")), "21 Pendientes del sector disponible");
   // Permisos: otra organización y usuario sin acceso
   ok((await rpc("app_analisis", { p_predio: "pd-x" })) === null, "22 el asesor no recibe análisis de un predio de otra organización");
   ok((await rpc("app_analisis", { p_predio: "pd-t" }, "u-beto-001")) === null, "23 usuario sin acceso no recibe análisis");
   // Recuerda el panel y, sin señal, muestra lo último consultado
-  const B = await equipo(b); await entrar(B.p, "ana"); await B.p.click('#ceTabs [data-t="ficha"]'); await esperar(B.p, "Resumen", "#ceFicha");
+  const B = await equipo(b); await entrar(B.p, "ana"); await B.p.click('#ceTabs [data-t="ficha"]'); await esperar(B.p, "Pendientes", "#ceFicha");
   await B.p.click('#cePaneles [data-panel="analisis"]'); await esperar(B.p, "análisis, del más reciente");
   await B.p.reload(); await ready(B.p); await sleep(1500); await B.p.click('#ceTabs [data-t="ficha"]'); await esperar(B.p, "análisis, del más reciente");
   ok(/análisis, del más reciente/.test(await B.p.textContent("#cePanel").catch(() => "")), "24 recuerda el último panel abierto (Análisis)");

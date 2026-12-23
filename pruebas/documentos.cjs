@@ -18,7 +18,7 @@ const docs = (p) => p.$$eval("#cePanel .item.doc b", (x) => x.map((e) => e.textC
 const abrirDocs = async (p) => { await p.click('#cePaneles [data-panel="documentos"]'); await p.waitForFunction(() => /documento\(s\)|Todavía no hay|err/.test(document.getElementById("cePanel").textContent), null, { timeout: 8000 }).catch(() => {}); };
 (async () => {
   const b = await chromium.launch(); const A = await equipo(b); await entrar(A.p, "ana");
-  await A.p.click('#ceTabs [data-t="ficha"]'); await A.p.waitForFunction(() => /Línea de tiempo/.test(document.getElementById("ceFicha").textContent), null, { timeout: 8000 });
+  await A.p.click('#ceTabs [data-t="ficha"]'); await A.p.waitForFunction(() => /Pendientes/.test(document.getElementById("ceFicha").textContent), null, { timeout: 8000 });
   ok(/Documentos/.test(await A.p.textContent("#cePaneles")) && !/Documentos\s*\(previsto\)/.test(await A.p.textContent("#cePaneles")), "1 la ficha tiene el panel «Documentos» activo");
   await abrirDocs(A.p); const t = await A.p.textContent("#cePanel"); if (process.env.VER) console.log(await A.p.innerHTML("#cePanel")); if (process.env.FOTO) { await A.p.evaluate(() => { for (const e of document.querySelectorAll("body *")) if (getComputedStyle(e).position === "fixed" || getComputedStyle(e).position === "sticky") e.style.visibility = "hidden"; }); await A.p.locator("#cePanel").screenshot({ path: process.env.FOTO }); await A.p.evaluate(() => { for (const e of document.querySelectorAll("body *")) e.style.visibility = ""; }); }
   ok(/3 documento\(s\) para abrir o leer/.test(t), "2 predio completo: 3 documentos para abrir o leer (informe, análisis y foto con copia)");
@@ -32,9 +32,19 @@ const abrirDocs = async (p) => { await p.click('#cePaneles [data-panel="document
   const [pop] = await Promise.all([A.c.waitForEvent("page"), A.p.click("#cePanel [data-abrir]")]); await sleep(800);
   ok(/\/storage\/v1\/object\/sign\/consulta\/aaaa0{59}1\.pdf\?token=prueba-u-ana-0001/.test(pop.url()), "8 «Abrir» del informe usa un enlace firmado de su copia registrada (registro de copias), con la sesión de quien entra");
   await pop.close().catch(() => {});
+  // «Enviar el PDF» (problema del P30: Edge compartía la dirección del enlace): comparte el ARCHIVO con su nombre original
+  await A.c.route("http://localhost:8092/storage/v1/object/sign/consulta/**", (r) => r.request().method() === "GET" ? r.fulfill({ status: 200, contentType: "application/pdf", body: Buffer.from("%PDF-1.4 prueba") }) : r.fallback());
+  await A.p.evaluate(() => { window.__compartido = null; navigator.canShare = (d) => !!(d && d.files && d.files.length); navigator.share = async (d) => { window.__compartido = { nombre: d.files[0].name, tipo: d.files[0].type, bytes: d.files[0].size, url: d.url || null }; }; });
+  await A.p.click("#cePanel [data-enviar]"); await A.p.waitForFunction(() => window.__compartido, null, { timeout: 5000 }).catch(() => {});
+  const sh = await A.p.evaluate(() => window.__compartido);
+  ok(sh && /\.pdf$/.test(sh.nombre) && !/aaaa0/.test(sh.nombre) && sh.tipo === "application/pdf" && sh.bytes > 0 && !sh.url, "8b «Enviar el PDF» comparte el archivo con su nombre original, no una dirección (" + JSON.stringify(sh) + ")");
+  await A.p.evaluate(() => { navigator.canShare = () => false; });
+  const [dl] = await Promise.all([A.p.waitForEvent("download", { timeout: 5000 }).catch(() => null), A.p.click("#cePanel [data-enviar]")]);
+  ok(dl && /\.pdf$/.test(dl.suggestedFilename()) && /Descargas/.test(await A.p.textContent("#cePanel .msg")), "8c si el navegador no comparte archivos, lo descarga con su nombre y explica cómo adjuntarlo");
+  await A.c.unroute("http://localhost:8092/storage/v1/object/sign/consulta/**");
   await A.p.click('#ceLugares [data-l="s2"]'); await A.p.waitForFunction(() => /S2 · Predio prueba/.test(document.getElementById("ceFicha").textContent), null, { timeout: 8000 }); await abrirDocs(A.p);
   ok((await docs(A.p)).sort().join("|") === "foto_S2.jpg|suelo_S2_lab.pdf", "9 al elegir S2 muestra solo los documentos útiles de S2");
-  await A.c.setOffline(true); await A.p.click('#cePaneles [data-panel="resumen"]'); await abrirDocs(A.p);
+  await A.c.setOffline(true); await A.p.click('#cePaneles [data-panel="pendientes"]'); await abrirDocs(A.p);
   ok(/Sin conexión/.test(await A.p.textContent("#cePanel")) && (await docs(A.p)).length === 2, "10 sin señal muestra la última lista consultada, avisando la hora");
   A.p.once("popup", (x) => x.close().catch(() => {})); await A.p.click("#cePanel [data-abrir]"); await sleep(600);
   ok(/no se puede abrir|sin señal|Failed|fetch/i.test(await A.p.textContent("#cePanel .msg")), "11 sin señal, «Abrir» explica que ahora no se puede (no queda colgado)");

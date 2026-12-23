@@ -142,3 +142,13 @@ select.falta{border:2px solid var(--soil);background:var(--soilbg);font-weight:6
 .flujo li{margin:4px 0}
 .item.doc .ruta{word-break:break-all;font-size:12px}
 .item.doc button{align-self:flex-start}
+/* ficha: Pendientes y Visitas (u12) */
+#cePanel section+section{margin-top:18px}
+#cePanel h4{margin:14px 0 4px;font-size:15px}
+.txt{white-space:pre-wrap;line-height:1.4;overflow-wrap:anywhere}
+.note.ruta{overflow-wrap:anywhere;font-size:12px}
+.visita .sector{display:flex;flex-direction:column;gap:6px;margin:8px 0;padding-left:10px;border-left:3px solid var(--line)}
+.visita .dicho{line-height:1.4}
+.item.viejo{opacity:.75;border-style:dashed}
+.codigo{font-size:13px;background:var(--leafbg);color:var(--leaf);padding:2px 8px;border-radius:6px;white-space:nowrap}
+details.visita-ant{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:10px}

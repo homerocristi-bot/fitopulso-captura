@@ -41,11 +41,13 @@ const texto = (p, s) => p.textContent(s);
   await A.p.click("#ce-buscar details summary"); await A.p.selectOption("#bqTipo", "observacion"); await A.p.click("#bqIr"); await sleep(600);
   ok(/1 resultado/.test(await texto(A.p, "#ceBuscar")), "13 filtro por tipo");
   // Ficha
-  await A.p.click('#ceTabs [data-t="ficha"]'); await A.p.waitForFunction(() => /Línea de tiempo/.test(document.getElementById("ceFicha").textContent));
+  await A.p.click('#ceTabs [data-t="ficha"]'); await A.p.waitForFunction(() => /Pendientes/.test(document.getElementById("ceFicha").textContent));
   ok((await A.p.$$eval("#ceLugares .chip", (c) => c.map((x) => x.textContent))).join() === "Todo el predio,S1,S2,S7,S10", "14 Ficha: predio y sectores en orden real");
   ok(/6 registro/.test(await texto(A.p, "#ceFicha")), "15 Ficha del predio con su línea de tiempo (6 registros)");
   await A.p.click('#ceLugares [data-l="s2"]'); await A.p.waitForFunction(() => /S2 · Predio prueba/.test(document.getElementById("ceFicha").textContent));
-  ok(/📎 1 archivo/.test(await texto(A.p, "#ceFicha")), "16 Ficha de sector: foto sin texto aparece con su archivo original");
+  await A.p.click('#cePaneles [data-panel="visitas"]'); await sleep(300);
+  ok(/1 foto\(s\) o audio\(s\) sin transcripción/.test(await texto(A.p, "#cePanel")), "16 Ficha de sector, Visitas: la visita con solo una foto se ve con su aviso (original en OneDrive)");
+  await A.p.click('#cePaneles [data-panel="pendientes"]');
   // Sin señal: muestra lo último consultado
   await A.c.route("http://localhost:8092/**", (r) => r.abort()); await A.p.click('#ceTabs [data-t="inicio"]');
   await A.p.waitForFunction(() => /Sin conexión/.test(document.getElementById("ceInicio").textContent), null, { timeout: 5000 }).catch(() => {});

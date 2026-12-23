@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.23-u11";
+const VERSION = "2026.12.23-u12";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -235,8 +235,11 @@ function drawRecibido() {
 $("consulta").onclick = async () => {
   state.recibido = { canal: "whatsapp", de: "" }; drawRecibido();
   // un toque: si hay un mensaje copiado y la nota está vacía, se pega tal cual; si el navegador no deja leerlo, se pega a mano
-  if (!$("texto").value) { let t = ""; try { t = await navigator.clipboard.readText(); } catch (e) {} if (t && !$("texto").value) $("texto").value = t; }
-  $("msg").textContent = $("texto").value ? "Revisa el predio de arriba y guarda." : "Pega o escribe el mensaje en el cuadro.";
+  // lo que ya se pegó y se descartó o guardó NO se vuelve a pegar solo (director 23-12); a mano sí se puede
+  let yaUsado = false;
+  if (!$("texto").value) { let t = ""; try { t = await navigator.clipboard.readText(); } catch (e) {}
+    if (t && !$("texto").value) { const h = await huellaTexto(t); if (usados().includes(h)) yaUsado = true; else { $("texto").value = t; state.autoPegado = h; } } }
+  $("msg").textContent = $("texto").value ? "Revisa el predio de arriba y guarda." : yaUsado ? "No pegué lo copiado: es el mismo mensaje que ya usó o descartó. Si lo necesita, péguelo a mano." : "Pega o escribe el mensaje en el cuadro.";
   $("texto").focus({ preventScroll: true }); persistirCaptura();
 };
 $("recCanal").onchange = () => { state.recibido.canal = $("recCanal").value; persistirCaptura(); };
@@ -453,7 +456,13 @@ $("adjuntos").onclick = (e) => {
 };
 for (const [id, k, origen] of [["fAudio", "audio", "grabadora"], ["fAudio2", "audio", "archivo"], ["fFoto", "foto", "camara"], ["fFoto2", "foto", "galeria"], ["fRecibido", "foto", "recibido"]])
   $(id).onchange = async (e) => { const fs = [...e.target.files]; e.target.value = ""; for (const f of fs) await addFile(f, k, k === "audio" ? await analizarAudio(f) : null, origen); };
-function limpiar() { state.pend.forEach((a) => URL.revokeObjectURL(a.url)); state.pend = []; state.transc = []; state.recibido = null; state.nota = null; $("recDe").value = ""; drawRecibido(); $("texto").value = ""; drawPend(); return persistirCaptura(); }
+const USADOS = "fp-pegado-usado";
+const usados = () => { try { return JSON.parse(localStorage.getItem(USADOS) || "[]"); } catch (e) { return []; } };
+const huellaTexto = async (t) => { try { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t.trim())))].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32); } catch (e) { return t.trim().slice(0, 200); } };
+// al cerrar una captura (guardada o descartada) se recuerda el mensaje pegado solo, para no volver a ofrecerlo
+function recordarPegado() { const h = state.autoPegado; state.autoPegado = null; if (!h) return;
+  try { localStorage.setItem(USADOS, JSON.stringify([h, ...usados().filter((x) => x !== h)].slice(0, 30))); } catch (e) {} }
+function limpiar() { recordarPegado(); state.pend.forEach((a) => URL.revokeObjectURL(a.url)); state.pend = []; state.transc = []; state.recibido = null; state.nota = null; $("recDe").value = ""; drawRecibido(); $("texto").value = ""; drawPend(); return persistirCaptura(); }
 $("limpiar").onclick = () => {
   if (!capturaPendiente()) return;
   $("dlgIn").innerHTML = `<h2>¿Descartar la captura en curso?</h2><p>Se quitan de la pantalla ${state.pend.length} archivo(s)${$("texto").value.trim() ? " y la nota" : ""}. No se crea ningún registro.</p><div class="row"><button class="b danger" id="okDesc">Descartar</button><button class="b" id="noDesc">Seguir capturando</button></div>`;
@@ -461,7 +470,7 @@ $("limpiar").onclick = () => {
   $("okDesc").onclick = async () => { $("dlg").close(); await limpiar(); $("msg").textContent = "Captura descartada."; };
 };
 let tTexto = null; $("texto").addEventListener("input", () => {
-  if (!$("texto").value.trim()) state.nota = null; // la nota recuerda dónde se empezó a escribir
+  if (!$("texto").value.trim()) { state.nota = null; recordarPegado(); } // la nota recuerda dónde se empezó a escribir; borrar lo pegado = descartarlo
   else if (!state.nota) { const g = gpsAhora(); state.nota = { capturado_en: new Date().toISOString(), contexto: selActual(), gps: g.pos, gps_estado: g.estado }; }
   clearTimeout(tTexto); tTexto = setTimeout(persistirCaptura, 400); actualizarAvisoCaptura(); });
 
