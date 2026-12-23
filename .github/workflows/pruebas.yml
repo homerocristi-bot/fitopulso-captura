@@ -69,6 +69,9 @@ jobs:
       - name: Un solo guardado después de visitar varios predios
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/recorrido.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/recorrido"
+      - name: Varios sectores para un mismo dictado u observación
+        if: success() || failure()   # cada prueba corre aunque falle una anterior
+        run: node pruebas/varios-sectores.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/varios-sectores"
       - name: Consultas recibidas (WhatsApp, teléfono, correo) desde teléfono y computador
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/consultas.cjs "$RUNNER_TEMP/consultas"
