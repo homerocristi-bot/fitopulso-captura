@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.22-a1";
+const VERSION = "2026.12.22-a2";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -894,7 +894,8 @@ async function crearPaquete(sel) {
   files.push({ name: "SHA256SUMS", data: enc.encode(sums) });
   files.push({ name: "LEEME.txt", data: enc.encode("Paquete de respaldo de FitoPulso Captura.\nVerificar en Linux/Mac: sha256sum -c SHA256SUMS\nVerificar en Windows (PowerShell): Get-FileHash -Algorithm SHA256 <archivo>\nCada original se llama como su huella SHA-256.\nPara recuperar: abrir la app → Respaldo y recuperación → Recuperar desde paquete.\n") });
   const zip = FPZip.crearZip(files);
-  const nombre = `fitopulso-respaldo-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.zip`;
+  // segundos, equipo y huella: dos envíos del mismo minuto (o de dos equipos) nunca comparten nombre en la carpeta del PC
+  const nombre = `fitopulso-respaldo-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "")}-${dispositivo}-${(await sha(zip)).slice(0, 8)}.zip`;
   return { zip, nombre, regs, nOrig: vistos.size };
 }
 /* Estado del teléfono que acompaña a cada paquete (el diagnóstico completo, si se ejecutó, más el estado actual). */

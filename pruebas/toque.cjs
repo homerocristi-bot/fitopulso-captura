@@ -71,10 +71,13 @@ function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.
     // 5. sin señal y sin GPS
     await ctx.setOffline(true); await ctx.clearPermissions(); await ctx.setGeolocation(null).catch(() => {});
     await page.reload(); await page.waitForSelector("#toques [data-toque]");
+    // desde 2026.12.15-1, al reabrir el mismo día se conserva el sector elegido; tiene que verse antes de tocar
+    check(/Sector 3/.test(await page.textContent("#franjaTxt")), "al reabrir el mismo día sigue elegido el Sector 3 y se ve en la franja de arriba", await page.textContent("#franjaTxt"));
     await page.click('[data-toque="revise-trampa"]'); await page.waitForFunction(() => /Registrado/.test(document.getElementById("toqueMsg").textContent));
     rs = await regs(); const t2 = rs.filter((r) => r.tipo === "evento").find((r) => r.id !== t1.id);
     check(t2 && !t2.original.evento.gps && t2.original.evento.gps_estado && /sin GPS/.test(await page.textContent("#toqueMsg")),
       "sin señal y sin permiso de GPS el toque se registra igual, rotulado «sin GPS»", t2?.original.evento.gps_estado);
+    check(t2?.sector.id === "sec_prueba-3" && /Sector 3/.test(await page.textContent("#toqueMsg")), "el aviso del toque dice en qué sector quedó, con «Anular» al lado");
     await ctx.setOffline(false);
     // 6. acciones propias desde la ficha
     await page.click("text=Predios de este teléfono"); await page.setInputFiles("#fFicha", fFicha2);
