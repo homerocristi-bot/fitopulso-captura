@@ -136,7 +136,8 @@ const LABOR = "Hay que eliminar brotes y aplicar azufre";
     await p.selectOption("#predio", "varios"); await p.click('[data-at="general"]'); const w3 = await guardar(p, "General, antes de volver atrás."); const total5 = await regs(p);
     await A.c.close(); await parar(srv); srv = await servir(ANT); A = await abrir("c", X); p = A.p; await ir(p);
     check(JSON.stringify(await regs(p)) === JSON.stringify(total5), "si se vuelve a la versión anterior no se pierde nada (los alcances siguen guardados)");
-    check(await p.$eval("#predio", (e) => e.value) === "", "la versión anterior pide elegir el predio (no asume uno)");
+    const conoce = await p.$eval("#predio", (e) => [...e.options].some((o) => o.value === "varios")); // desde 2026.12.23-u5 la «anterior» ya conoce la opción y la conserva en el día
+    check(await p.$eval("#predio", (e) => e.value) === (conoce ? "varios" : ""), "la versión anterior no asume ningún predio", conoce ? "conserva «Varios predios…»" : "pide elegirlo");
     await abrirReg(p, w3.id); check(/General, antes de volver atrás/.test(await p.textContent("#dlgIn")), "la versión anterior abre también los registros nuevos"); await p.click("#cerrar");
     await p.selectOption("#predio", "pred_b"); await guardar(p, "Sigo trabajando en la versión anterior."); check((await regs(p)).length === total5.length + 1, "y sigue capturando");
     check(errores.length === 0, "sin errores de JavaScript en la página", errores.join(" | "));
