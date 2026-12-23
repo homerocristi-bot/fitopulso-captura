@@ -135,3 +135,10 @@ select.falta{border:2px solid var(--soil);background:var(--soilbg);font-weight:6
 .als{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 0 6px 30px}
 .alb{font:inherit;font-size:15px;min-width:44px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
 .alb[aria-pressed=true]{border:2px solid var(--leaf);background:var(--leafbg);font-weight:600}
+.consulta{gap:8px}.hx{border-left:3px solid var(--line);padding:4px 10px;margin:6px 0;font-size:15px}.falta-c{font-size:15px}.vin{max-height:320px;overflow:auto;margin:8px 0}#ceConsultas{display:flex;flex-direction:column;gap:10px}#ceConsultas h3{margin:0}
+
+.flujo{display:flex;flex-direction:column;gap:10px}
+.flujo ul{margin:4px 0 0;padding-left:20px}
+.flujo li{margin:4px 0}
+.item.doc .ruta{word-break:break-all;font-size:12px}
+.item.doc button{align-self:flex-start}

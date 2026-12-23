@@ -88,6 +88,7 @@
 
   <section class="card" aria-labelledby="h-obs">
     <h2 id="h-obs">2. Observación</h2>
+    <div id="recibidaMsg" class="banner" role="status" aria-live="polite" hidden></div>
     <div class="rowbig">
       <button class="b big p" id="dictar" aria-pressed="false">🎙 Dictar</button>
       <label class="b big" for="fFoto">📷 Foto<input id="fFoto" type="file" accept="image/*" capture="environment"></label>
@@ -117,6 +118,7 @@
     <div id="recibidoBox" class="warnbox" hidden>
       <div class="etq-top"><b>📩 Consulta recibida</b><button type="button" class="b" id="recQuitar" aria-label="No es una consulta">✕</button></div>
       <div class="rowbig"><select id="recCanal" aria-label="Por dónde llegó"></select><input type="text" id="recDe" placeholder="¿Quién consulta?" aria-label="Quién consulta (opcional)" autocomplete="off"></div>
+      <button type="button" class="b p" id="recAuto">Guardar y reconocer contacto y predio</button>
     </div>
     <label for="texto" id="textoLbl">Nota escrita (opcional)</label>
     <textarea id="texto" placeholder="Escribe o usa el micrófono del teclado. Ejemplo: en el sector 2 hay que eliminar brotes y bajar plantas; se ve polilla del tomate en hojas, no hay daño en fruta; Brix 5,2."></textarea>
@@ -195,6 +197,8 @@
 <script src="reglas.js"></script>
 <script src="transito.js"></script>
 <script src="resolver.js"></script>
+<script src="flujo.js"></script>
+<script src="consultas.js"></script>
 <script src="app.js"></script>
 <script src="sesion.js"></script>
 <script src="analisis.js"></script>

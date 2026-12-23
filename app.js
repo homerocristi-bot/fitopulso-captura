@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.23-u7";
+const VERSION = "2026.12.23-u8";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -223,8 +223,9 @@ function editorAlcance(el, inicial, cambio) {
 const CANALES = [["whatsapp", "WhatsApp"], ["telefono", "Teléfono"], ["correo", "Correo"], ["persona", "En persona"], ["otro", "Otro medio"]];
 const SEGUIM = [["respuesta", "Respuesta dada"], ["recomendacion", "Recomendación (sin aprobar)"], ["seguimiento", "Seguimiento"]];
 const nombreDe = (lista, id) => (lista.find((x) => x[0] === id) || [id, id])[1];
-const recibidoTxt = (r) => { const c = r.original.recibido; return c ? `📩 Consulta por ${nombreDe(CANALES, c.canal)}${c.de ? " · " + c.de : ""}` : ""; };
-const respondida = (r) => (r.seguimientos || []).some((x) => x.tipo === "respuesta");
+const recibidoTxt = (r) => { const c = r.original.recibido, q = c && FPFlujo.contactoDe(r); return c ? `📩 Consulta por ${nombreDe(CANALES, c.canal)}${q ? " · " + q.nombre : ""}` : ""; };
+const esContinuacion = (r) => !!(r.original.recibido && FPFlujo.continuaDe(r));
+const respondida = (r) => !FPConsultas.deRegistro(r).falta.includes("responder"); // un mensaje nuevo posterior vuelve a pedir respuesta
 $("recCanal").innerHTML = CANALES.map(([v, n]) => `<option value="${v}">${n}</option>`).join("");
 function drawRecibido() {
   const c = state.recibido; $("recibidoBox").hidden = !c; $("consulta").hidden = !!c;
@@ -241,6 +242,118 @@ $("consulta").onclick = async () => {
 $("recCanal").onchange = () => { state.recibido.canal = $("recCanal").value; persistirCaptura(); };
 $("recDe").oninput = () => { state.recibido.de = $("recDe").value.trim(); persistirCaptura(); };
 $("recQuitar").onclick = () => { state.recibido = null; drawRecibido(); persistirCaptura(); };
+
+/* ================= flujo simplificado de consultas (NG-CON-2) =================
+   Lo compartido (o pegado) se guarda de inmediato, completo e intacto. Después se reconoce contacto, predio y sectores con lo ya
+   confirmado, y se une a su consulta si es la continuación. Lo que no se sabe queda «sin asignar» y se pregunta UNA vez. */
+const realesDe = () => PREDIOS.filter((p) => p !== VARIOS && p !== OTRO);
+const alcanceDePredio = (p, sectores) => ({ tipo: "lugares", lugares: [{ id: p.id, nombre: p.nombre, org_id: p.org_id || null, sectores: sectores || [] }], por_confirmar: [] });
+let recibiendo = Promise.resolve();
+function recibir(x) { const p = recibiendo.then(() => recibirUno(x)); recibiendo = p.catch(() => {}); return p; }
+async function recibirUno({ texto = "", archivos = [], canal = "whatsapp", via = "compartido", de = "" }) {
+  const regs = await allRegs(), shas = []; for (const f of archivos) shas.push(await sha(f));
+  const huella = await shaTxt(texto), ya = FPFlujo.repetida(huella, texto, shas, regs); if (ya) return { reg: ya, repetida: true };
+  if (!texto.trim() && !archivos.length) return null;
+  const x = FPFlujo.reconocer(texto, regs, realesDe(), window.__resp && window.__resp.leerChat), ahora = new Date().toISOString(), id = uid();
+  const alc = x.predio ? alcanceDePredio(x.predio, x.sectores) : { tipo: "sin_asignar", lugares: [], por_confirmar: [] };
+  const contexto = { predio: { id: OTRO.id, nombre: alcanceTxt(alc) }, sector: { id: TODO.id, n: "sin sector único", d: "" }, alcance: alc }, lista = [], blobs = [];
+  for (const [i, f] of archivos.entries()) {
+    const tipo = /^audio|^video/.test(f.type) || /\.(opus|ogg|m4a|mp3|amr)$/i.test(f.name || "") ? "audio" : "foto", c = await contextoCaptura("recibido", f);
+    if (lista.some((a) => a.sha256 === shas[i])) continue;
+    lista.push({ sha256: shas[i], tipo, mime: f.type || "", nombre: f.name || "", bytes: f.size, captura: { ...c, canal, contexto } }); blobs.push({ sha256: shas[i], blob: new Blob([f], { type: f.type || "" }), bytes: f.size, mime: f.type || "", creado: ahora });
+  }
+  const reg = { esquema: "fitopulso-captura/registro-v1", extension: "contexto-por-archivo-v2", id, rev: 1, creado: ahora, modificado: ahora, dispositivo, predio: contexto.predio, sector: contexto.sector, ubicacion: null,
+    ...(FICHA ? { ficha: { sha256: FICHA.sha256, generada: FICHA.generada || null } } : {}), captura: { gps: "por archivo", texto_en_vivo: [], app: VERSION, via },
+    original: { texto, sha256_texto: huella, archivos: lista, recibido: { canal, de: de || x.nombre, incorporado_en: ahora, ...(x.mensajes.length ? { mensajes: x.mensajes } : {}) },
+      ...(texto.trim() ? { texto_captura: { origen: "consulta_recibida", canal, importado: true, incorporado_en: ahora, contexto, gps: null, gps_estado: "consulta recibida: no se le asigna el GPS de este momento" } } : {}) },
+    alcances: [{ creado: ahora, ...alc, autor: x.predio ? "FitoPulso (reconocido)" : "sin asignar", ...(x.predio ? { automatico: true, por: x.por } : {}), al_capturar: true }],
+    ...(x.nombre ? { contactos: [{ creado: ahora, nombre: x.nombre, rol: x.rol, automatico: true }] } : {}), transcripciones: [], lecturas: [], revisiones: [], sync: {} };
+  const m = FPFlujo.madre(reg, regs, (FPConsultas.indexar(regs), FPConsultas.deRegistro), ahora); if (m) reg.continuidad = [{ creado: ahora, de: m.id, autor: "FitoPulso (mismo contacto, predio y tema)", automatico: true }];
+  await tx(["registros", "originales"], "readwrite", (t) => { const os = t.objectStore("originales"); for (const b of blobs) os.put(b); t.objectStore("registros").put(reg); });
+  for (const a of lista) { const b = await getOrig(a.sha256); if (!b || await sha(b.blob) !== a.sha256) throw new Error("la relectura no coincide"); } // se comprueba lo que quedó escrito
+  render(); document.dispatchEvent(new CustomEvent("fp:consulta"));
+  return { reg, unida: m ? m.id : null };
+}
+async function mostrarRecibida(rs) {
+  const x = rs.filter(Boolean).pop(); if (!x) return;
+  const dice = x.repetida ? "Este mensaje ya estaba guardado: no se duplicó." : x.unida ? "Guardado y unido a su consulta." : "Consulta guardada.";
+  $("recibidaMsg").hidden = false; $("recibidaMsg").innerHTML = `<span>📩 ${dice}</span><button class="b" type="button">Abrir</button>`; $("recibidaMsg").querySelector("button").onclick = () => openReg(x.reg.id);
+  if (!$("dlg").open && !state.rec) await openReg(x.reg.id); // mientras se graba un dictado no se tapa la pantalla
+}
+let recogiendo = false;
+async function recogerCompartido() {
+  if (!idb || recogiendo || !window.caches) return; recogiendo = true; const hechas = [];
+  try {
+    if (/[?&]compartido=/.test(location.search)) { if (/compartido=error/.test(location.search)) { $("recibidaMsg").hidden = false; $("recibidaMsg").textContent = "No se pudo recibir lo compartido. Vuelve a compartirlo, o copia el mensaje y toca «Consulta recibida»."; } history.replaceState(null, "", location.pathname + location.hash); }
+    if (!(await caches.has("fp-compartido"))) return; const c = await caches.open("fp-compartido");
+    for (const k of (await c.keys()).filter((q) => q.url.endsWith("/sobre"))) {
+      const s = await (await c.match(k)).json(), fs = [];
+      for (const a of s.archivos) { const r = await c.match(a.k); if (!r) throw new Error("falta un archivo de lo compartido"); fs.push(new File([await r.blob()], a.nombre || "recibido", { type: a.mime, ...(a.modificado ? { lastModified: a.modificado } : {}) })); }
+      hechas.push(await recibir({ texto: s.texto, archivos: fs }));
+      for (const a of s.archivos) await c.delete(a.k); await c.delete(k); // recién ahora: ya está guardado y verificado
+    }
+    await mostrarRecibida(hechas);
+  } catch (e) { $("recibidaMsg").hidden = false; $("recibidaMsg").innerHTML = `<span class="err">Lo compartido sigue a salvo, pero no se pudo guardar todavía: ${esc(e.message || e)}. Se reintenta al volver a abrir.</span>`; }
+  finally { recogiendo = false; }
+}
+$("recAuto").onclick = async () => {
+  const texto = $("texto").value, fotos = state.pend.filter((a) => a.captura && a.captura.importado); if (!texto.trim() && !fotos.length) { $("msg").textContent = "Pega el mensaje primero."; return; }
+  if (state.pend.length !== fotos.length) { $("msg").textContent = "Hay un dictado o una foto tuya en esta captura: guárdala aparte antes de recibir la consulta."; return; } // lo propio nunca queda como declarado por otra persona
+  try { const r = await recibir({ texto, archivos: fotos.map((a) => a.file), canal: state.recibido.canal, de: state.recibido.de, via: "pegado" }); await limpiar(); await mostrarRecibida([r]); }
+  catch (e) { $("msg").innerHTML = `<span class="err">No se pudo guardar: ${esc(e.message || e)}. Sigue en pantalla.</span>`; }
+};
+/* La consulta abierta: quién y dónde, datos para mirar, antecedentes y la respuesta. Lo demás es opcional. */
+const borradorResp = new Map(); // lo escrito y no enviado no se pierde al confirmar un sector o cerrar
+async function dibujarFlujo(r, c, todos, recargar) {
+  const el = $("flujo"), quien = FPFlujo.contactoDe(r), a = alcanceDe(r), ps = realesDe(), hay = c.predios.length && !["varios", "otro"].includes(c.predios[0]), agenda = [...FPFlujo.contactos(todos).values()];
+  const hijos = todos.filter((x) => FPFlujo.continuaDe(x) === r.id), nota = async (campo, capa) => { await agregarCapa(r.id, campo, { creado: new Date().toISOString(), ...capa }); };
+  const auto = a && a.automatico, p1 = hay ? ps.find((p) => p.id === c.predios[0]) : null;
+  const previas = quien && hay && !hijos.length && !(r.seguimientos || []).length ? FPFlujo.candidatas(r, todos, FPConsultas.deRegistro) : [];
+  const pregunta = !quien || !hay ? `<div class="warnbox" id="flPregunta"><b>${!quien && !hay ? "¿Quién escribe y de qué predio?" : !quien ? "¿Quién escribe?" : `¿De qué predio es ${esc(quien.nombre)}?`}</b><span class="note">Se pregunta una sola vez: después lo reconoce solo.</span>
+      ${!quien ? `<div class="chips">${agenda.map((x, i) => `<button type="button" class="chip" data-agenda="${i}">${esc(x.nombre)}<small>${esc(x.predios.map((i) => (ps.find((p) => p.id === i) || {}).nombre || "").filter(Boolean).join(" · "))}</small></button>`).join("")}</div><input type="text" id="flNombre" placeholder="${agenda.length ? "Otra persona" : "Nombre"}" autocomplete="off">` : ""}
+      ${!hay ? `<select id="flPredio" aria-label="Predio"><option value="">— Predio —</option>${ps.map((p) => `<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join("")}</select>` : ""}
+      <button type="button" class="b p" id="flOk">Confirmar</button></div>` : "";
+  el.innerHTML = `<div id="flQuien"><b>${quien ? esc(quien.nombre) : "Sin identificar quién escribe"}</b>${quien && quien.rol ? " · " + esc(quien.rol) : ""} · ${esc(lugarTxt(r))}${auto ? ' <span class="st st2">reconocido</span>' : ""}</div>${pregunta}
+    ${p1 && p1.sectores.length && !c.sector_ids.length ? `<div id="flSectores"><span class="note">Sector sin precisar. Si vas a recomendar, márcalo:</span><div class="als">${p1.sectores.map((s) => `<button type="button" class="alb" data-fs="${esc(s.id)}" aria-pressed="false">${esc(s.n)}</button>`).join("")}</div><button type="button" class="b" id="flSecOk" hidden>Confirmar sectores</button></div>` : ""}
+    ${previas.length ? `<details class="more" id="flUnir"><summary>¿Sigue a una consulta anterior de ${esc(quien.nombre)}?</summary>${previas.map(({ x, d }) => `<button type="button" class="chip" data-unir="${esc(x.id)}">${esc(FPConsultas.textoDe(x).slice(0, 70))}<small>${esc(fecha(d.en))}</small></button>`).join("")}</details>` : ""}
+    ${hijos.map((x) => `<div class="capa"><span class="note">Contestó · ${fecha(x.creado)} · declarado, sin comprobar</span><br>${esc(FPConsultas.textoDe(x))}${x.original.archivos.length ? ` <span class="note">(${x.original.archivos.length} archivo(s))</span>` : ""}<br><button type="button" class="b" data-ver="${esc(x.id)}">Ver original</button> <button type="button" class="b" data-separar="${esc(x.id)}">No es de esta consulta</button></div>`).join("")}
+    <div id="flAnte"><p class="note">${hay ? "Reuniendo antecedentes…" : "Los antecedentes aparecen al saber el predio."}</p></div>
+    <label for="flTxt">Tu respuesta</label><textarea id="flTxt" placeholder="Escribe tu respuesta"></textarea><button type="button" class="b p" id="flEnviar">Enviar por WhatsApp</button><p class="note" id="flMsg" role="status">Al enviarla queda anotada sola. FitoPulso no envía nada por su cuenta.</p>`;
+  const confirmar = async (nombre, rol, predio) => {
+    if (nombre && !quien) await nota("contactos", { nombre, rol: rol || "" });
+    if (predio) await nota("alcances", { ...alcanceDePredio(predio, FPFlujo.sectoresNombrados(FPFlujo.leer(r.original.texto).limpio, predio)), autor: "asesor (este teléfono)" });
+    const regs = await allRegs(); FPConsultas.indexar(regs); const yo = regs.find((x) => x.id === r.id), m = FPFlujo.continuaDe(yo) || hijos.length ? null : FPFlujo.madre(yo, regs, FPConsultas.deRegistro);
+    if (m) await nota("continuidad", { de: m.id, autor: "FitoPulso (mismo contacto, predio y tema)", automatico: true });
+    document.dispatchEvent(new CustomEvent("fp:consulta")); await recargar();
+  };
+  for (const b of el.querySelectorAll("[data-agenda]")) b.onclick = async () => { const x = agenda[+b.dataset.agenda], suyo = x.predios.length === 1 ? ps.find((p) => p.id === x.predios[0]) : null; if (hay || suyo) await confirmar(x.nombre, x.rol, hay ? null : suyo); else { $("flNombre").value = x.nombre; $("flPredio").focus(); } };
+  if ($("flOk")) $("flOk").onclick = async () => { const n = quien ? "" : $("flNombre").value.trim(), p = hay ? null : ps.find((x) => x.id === $("flPredio").value); if ((!quien && !n) || (!hay && !p)) { $("flMsg").textContent = "Falta " + (!quien && !n ? "el nombre" : "el predio") + "."; return; } await confirmar(n, "", p); };
+  const marcados = new Set(); for (const b of el.querySelectorAll("[data-fs]")) b.onclick = () => { marcados.has(b.dataset.fs) ? marcados.delete(b.dataset.fs) : marcados.add(b.dataset.fs); b.setAttribute("aria-pressed", marcados.has(b.dataset.fs)); $("flSecOk").hidden = !marcados.size; };
+  if ($("flSecOk")) $("flSecOk").onclick = async () => { await nota("alcances", { ...alcanceDePredio(p1, p1.sectores.filter((s) => marcados.has(s.id)).map((s) => ({ id: s.id, n: s.n }))), autor: "asesor (este teléfono)" }); document.dispatchEvent(new CustomEvent("fp:consulta")); await recargar(); };
+  for (const b of el.querySelectorAll("[data-separar]")) b.onclick = async () => { await agregarCapa(b.dataset.separar, "continuidad", { creado: new Date().toISOString(), de: null, autor: "asesor (este teléfono)" }); document.dispatchEvent(new CustomEvent("fp:consulta")); await recargar(); };
+  for (const b of el.querySelectorAll("[data-unir]")) b.onclick = async () => { await nota("continuidad", { de: b.dataset.unir, autor: "asesor (este teléfono)" }); document.dispatchEvent(new CustomEvent("fp:consulta")); await recargar(); };
+  for (const b of el.querySelectorAll("[data-ver]")) b.onclick = async () => { $("cerrar").click(); await openReg(b.dataset.ver, true); };
+  $("flTxt").value = borradorResp.get(r.id) || ""; $("flTxt").oninput = () => borradorResp.set(r.id, $("flTxt").value);
+  let x = { antecedentes: [], mirar: [], pregunta: "" }, aviso = "";
+  if (hay) { try { x = FPFlujo.reunir(await window.__central.antecedentes(c.predios[0]), c); } catch (e) { aviso = e.message || String(e); } }
+  if (!el.isConnected || $("flujo") !== el) return;
+  const filaA = (h) => `<div class="hx"><span class="note">${esc(String(h.en).slice(0, 10))} · ${esc(h.lugar)}</span> <b>${esc(FPConsultas.GRUPOS[h.grupo] || h.grupo)}</b> <span class="note">(${esc(h.clase)})</span><br>${esc(h.texto)}</div>`;
+  $("flAnte").innerHTML = (aviso ? `<p class="note">No pude leer la ficha (${esc(aviso)}). El mensaje está guardado igual.</p>` : "") + (x.mirar.length ? `<div id="flMirar"><b>Datos para mirar</b> <span class="note">No son diagnóstico ni tareas.</span><ul>${x.mirar.map((m) => `<li data-tipo="${m.tipo}">${esc(m.texto)} <span class="note">(${esc(m.clase)})</span></li>`).join("")}</ul></div>` : "")
+    + (x.antecedentes.length ? `<details class="more" id="flAntes"><summary>Antecedentes reunidos (${x.antecedentes.length})</summary>${x.antecedentes.map(filaA).join("")}</details>` : hay && !aviso ? '<p class="note">No hay antecedentes registrados de este lugar.</p>' : "");
+  if (x.pregunta && c.falta.includes("responder") && !$("flTxt").value && !c.historia.some((h) => h.grupo === "respuesta")) $("flTxt").value = x.pregunta + "\n"; // punto de partida editable: el asesor decide si la deja
+  $("flEnviar").onclick = async () => {
+    const texto = $("flTxt").value.trim(); if (!texto) { $("flMsg").textContent = "Escribe la respuesta primero."; return; }
+    $("flEnviar").disabled = true;
+    try {
+      if (navigator.share) await navigator.share({ text: texto }); else window.open("https://wa.me/?text=" + encodeURIComponent(texto), "_blank", "noopener");
+    } catch (e) { $("flEnviar").disabled = false; $("flMsg").textContent = e.name === "AbortError" ? "No se envió, así que no se anotó nada." : "No se pudo abrir WhatsApp: " + (e.message || e); return; }
+    const ya = new Set((r.seguimientos || []).flatMap((s) => (s.vinculos || []).map((v) => v.id))), v = x.antecedentes.filter((h) => !ya.has(h.id)), en = new Date().toISOString();
+    // lo que se tuvo a la vista al responder queda ligado a la consulta, sin copiarlo ni pedirlo
+    if (v.length) { const t = "Antecedentes reunidos al responder: " + v.length; await agregarCapa(r.id, "seguimientos", { creado: en, tipo: "vinculo", texto: t, vinculos: v, automatico: true, sha256: await shaTxt(t), autor: "FitoPulso" }); }
+    await agregarCapa(r.id, "seguimientos", { creado: new Date(Math.max(Date.now(), +new Date(en) + 1)).toISOString(), tipo: "respuesta", texto, via: "compartida desde la app; entrega no comprobada", sha256: await shaTxt(texto), autor: "asesor (este teléfono)" });
+    borradorResp.delete(r.id); document.dispatchEvent(new CustomEvent("fp:consulta")); await recargar(); $("dmsg").innerHTML = '<span class="ok">Respuesta anotada.</span>';
+  };
+}
 
 /* ================= captura en curso: se guarda sola en el teléfono =================
    Cada audio, foto y la nota quedan en IndexedDB apenas se capturan (antes de tocar «Guardar en el teléfono»),
@@ -751,7 +864,8 @@ function estado(r) {
   if (r.original.evento) return (r.anulaciones || []).length ? ["Toque anulado", "st0"] : ["Toque registrado", "st2"];
   if (r.revisiones.length) return ["Revisado por el asesor", "st2"];
   const sin = audiosSinTexto(r);
-  if (r.original.recibido && !sin) return respondida(r) ? ["Consulta respondida", "st2"] : ["Consulta sin responder", "st0"];
+  if (esContinuacion(r) && !sin) return ["Unido a su consulta", "st2"];
+  if (r.original.recibido && !sin) return !FPConsultas.deRegistro(r).abierta ? ["Consulta cerrada", "st2"] : respondida(r) ? ["Consulta respondida", "st2"] : ["Consulta sin responder", "st0"];
   if (r.lecturas.length && generaBorrador(r)) return [sin ? `Borrador parcial · ${sin} audio(s) sin transcribir` : "Borrador para revisar", "st1"];
   if (sin) return [`Falta transcribir ${sin} audio(s)`, "st0"];
   return ["Guardado", "st0"];
@@ -760,13 +874,13 @@ const respaldado = (r) => (r.sync?.paquete?.rev || 0) >= r.rev || (r.sync?.servi
 const enCamino = (r) => !respaldado(r) && (r.sync?.transito?.rev || 0) >= r.rev;
 async function render() {
   let regs = []; try { regs = await allRegs(); } catch (e) { return; }
-  regs.sort((a, b) => b.creado.localeCompare(a.creado));
+  regs.sort((a, b) => b.creado.localeCompare(a.creado)); FPConsultas.indexar(regs);
   const sinResp = regs.filter((r) => !respaldado(r)).length;
   const hoy = diaLocal(), deHoy = regs.filter((r) => diaLocal(r.creado) === hoy), antes = regs.filter((r) => diaLocal(r.creado) !== hoy);
   $("resumen").textContent = deHoy.length ? `Jornada de hoy: ${deHoy.length} registro(s).` : regs.length ? "Jornada de hoy: todavía sin registros." : "Aún no hay registros en este teléfono.";
   const porAsignar = regs.filter((r) => alcanceDe(r)?.tipo === "sin_asignar").length;
   if (porAsignar) $("resumen").textContent += ` ${porAsignar} registro(s) sin asignar: ábrelos para clasificarlos cuando quieras.`;
-  const porResponder = regs.filter((r) => r.original.recibido && !respondida(r)).length;
+  const porResponder = regs.filter((r) => r.original.recibido && !esContinuacion(r) && !respondida(r)).length;
   if (porResponder) $("resumen").textContent += ` ${porResponder} consulta(s) sin responder.`;
   $("respEstado").innerHTML = !regs.length ? "Nada que respaldar todavía." : sinResp ? `<b style="color:var(--soil)">${sinResp} registro(s) solo existen en este teléfono.</b> Crea un paquete o sincroniza cuando tengas señal.` : '<span class="ok">Todos los registros tienen respaldo fuera del teléfono.</span>';
   $("respaldarAhora").textContent = sinResp ? `Respaldar ${sinResp} pendiente(s)` : "Respaldar";
@@ -818,8 +932,9 @@ $("verificar").onclick = async () => {
 };
 
 /* ================= ficha: original arriba, capas debajo ================= */
-async function openReg(id) {
-  const r = await getReg(id); if (!r) return;
+async function openReg(id, suelto) {
+  const r = await getReg(id); if (!r) return; const todos = await allRegs(); FPConsultas.indexar(todos);
+  const madre = !suelto && r.original.recibido && FPFlujo.continuaDe(r); if (madre && todos.some((x) => x.id === madre)) return openReg(madre); // la contestación se ve dentro de su consulta
   const urls = []; let fotos = "", audios = "";
   const auds = r.original.archivos.filter((a) => a.tipo === "audio");
   for (const a of r.original.archivos) {
@@ -837,18 +952,23 @@ async function openReg(id) {
   const items = cur ? cur.items : []; const pr = PREDIOS.find((p) => p.id === r.predio.id); const sectores = pr ? sectoresDe(pr) : [r.sector]; // registros antiguos (otra ficha o demostración) se abren igual
   const cap = r.captura || {}; const vivo = (cap.texto_en_vivo || []).map((v) => v.estado === "ok" ? "ok" : v.estado === "apagado" ? "apagado" : srTexto(v.error));
   const dudasG = lec ? (lec.dudas_generales || (lec.sector_distinto ? [`El dictado menciona ${lec.sector_mencionado}, pero se guardó en ${r.sector.n}.`] : [])) : [];
+  const consulta = r.original.recibido ? FPConsultas.deRegistro(r) : null;
   $("dlgIn").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h2>${alcanceDe(r) || variosLugares(r) ? esc(lugarTxt(r)) : `${esc(r.sector.n)} · ${esc(r.predio.nombre)}`}</h2><button class="b" id="cerrar">Cerrar</button></div>
     <div class="note">${fecha(r.creado)} · ${estado(r)[0]} · ${r.ubicacion ? `GPS del registro ${r.ubicacion.lat}, ${r.ubicacion.lon} (±${r.ubicacion.precision_m} m)` : resumenGps(r)}${vivo.length ? " · texto en vivo: " + esc([...new Set(vivo)].join("; ")) : ""}</div>
+    ${consulta && !esContinuacion(r) ? '<div id="flujo" class="flujo"></div>' : ""}
     <h3 style="margin:0">Original (no se modifica)</h3>
     ${r.original.evento ? `<div class="orig">👆 ${esc(r.original.evento.accion)} · ${fecha(r.original.evento.capturado_en)} · ${ctxTxt(r.original.evento)}</div>${(r.anulaciones || []).length ? `<div class="warn">Anulado el ${fecha(r.anulaciones[0].creado)}: ${esc(r.anulaciones[0].motivo)}. El toque original se conserva.</div>` : `<button class="b" id="anularToque">Anular este toque (fue por error)</button>`}` : ""}
     ${r.original.texto.trim() ? `<div class="note">${r.original.recibido ? esc(recibidoTxt(r)) : "Nota escrita"}</div><div class="orig">${esc(r.original.texto)}</div>` : ""}
     ${fotos ? `<div class="att">${fotos}</div>` : ""}
     ${audios}
-    ${r.original.evento ? "" : `<details class="more" id="alcBox"${alcanceDe(r)?.tipo === "sin_asignar" ? " open" : ""}><summary>¿A qué corresponde? ${esc(lugarTxt(r))}</summary><div id="alcEd"></div><button class="b" id="gAlc">Guardar asociación</button><p class="note">Se anota sobre este mismo registro: no se copia ni cambia el original.${(r.alcances || []).length > 1 ? ` Asociaciones anteriores: ${esc(r.alcances.slice(0, -1).map(alcanceTxt).join("; "))}.` : ""}</p></details>`}
-    ${r.original.evento ? "" : `<details class="more" id="segBox"${r.original.recibido ? " open" : ""}><summary>Respuesta y seguimiento${(r.seguimientos || []).length ? ` (${r.seguimientos.length})` : ""}</summary>
-      ${(r.seguimientos || []).map((x) => `<div class="capa"><span class="note">${esc(nombreDe(SEGUIM, x.tipo))} · ${fecha(x.creado)}</span><br>${esc(x.texto)}</div>`).join("")}
-      <select id="segTipo" aria-label="Tipo de anotación">${SEGUIM.map(([v, n]) => `<option value="${v}"${v === (r.original.recibido && !respondida(r) ? "respuesta" : "seguimiento") ? " selected" : ""}>${n}</option>`).join("")}</select>
-      <textarea id="segTxt" aria-label="Texto de la respuesta o seguimiento" placeholder="Escribe o pega aquí"></textarea><button class="b" id="gSeg">Agregar a este registro</button></details>`}
+    ${r.original.evento ? "" : `<details class="more" id="alcBox"${alcanceDe(r)?.tipo === "sin_asignar" && !consulta ? " open" : ""}><summary>¿A qué corresponde? ${esc(lugarTxt(r))}</summary><div id="alcEd"></div><button class="b" id="gAlc">Guardar asociación</button><p class="note">Se anota sobre este mismo registro: no se copia ni cambia el original.${(r.alcances || []).length > 1 ? ` Asociaciones anteriores: ${esc(r.alcances.slice(0, -1).map(alcanceTxt).join("; "))}.` : ""}</p></details>`}
+    ${r.original.evento || esContinuacion(r) ? "" : `<details class="more" id="segBox"><summary>${r.original.recibido ? "Historia y otras anotaciones (opcional)" : "Respuesta y seguimiento"}${(r.seguimientos || []).length ? ` (${r.seguimientos.length})` : ""}</summary>
+      ${consulta ? `<p class="note"><b>${!consulta.abierta ? "Consulta cerrada." : consulta.tranquila ? "Respondida, sin pendientes." : "Falta: " + esc(consulta.falta.join(" · "))}</b> El mensaje es lo que informó otra persona: queda como declarado mientras no lo compruebes.</p>` : ""}
+      ${(r.seguimientos || []).map((x) => `<div class="capa"><span class="note">${esc(r.original.recibido ? FPConsultas.NOMBRE[x.tipo] || x.tipo : nombreDe(SEGUIM, x.tipo))} · ${fecha(x.creado)}${x.muestra ? " · " + esc(nombreDe(FPConsultas.MUESTRAS, x.muestra)) : ""}${x.para ? " · para el " + esc(x.para) : ""}</span><br>${esc(x.texto)}${x.tipo === "compromiso" ? ((r.seguimientos || []).some((y) => y.tipo === "cumplido" && y.de === x.creado) ? '<br><span class="ok">Cumplido</span>' : `<br><button class="b" data-cumplido="${esc(x.creado)}">Marcar cumplido</button>`) : ""}</div>`).join("")}
+      <select id="segTipo" aria-label="Tipo de anotación">${r.original.recibido ? FPConsultas.opciones(respondida(r) ? "seguimiento" : "respuesta") : SEGUIM.map(([v, n]) => `<option value="${v}"${v === "seguimiento" ? " selected" : ""}>${n}</option>`).join("")}</select>
+      ${r.original.recibido ? `<select id="segMuestra" aria-label="Qué se muestreó" hidden>${FPConsultas.MUESTRAS.map(([v, n]) => `<option value="${v}">${n}</option>`).join("")}</select><label id="segParaL" class="note" hidden>Para cuándo (opcional) <input type="date" id="segPara"></label>` : ""}
+      <textarea id="segTxt" aria-label="Texto de la respuesta o seguimiento" placeholder="Escribe o pega aquí"></textarea><button class="b" id="gSeg">Agregar a este registro</button>
+      ${r.original.recibido ? '<details class="more" id="vinBox"><summary>Vincular antecedentes, análisis, visitas o recomendaciones</summary><div id="vinIn"><p class="note">Buscando registros del predio…</p></div></details>' : ""}</details>`}
     <div class="mono">huella nota ${r.original.sha256_texto.slice(0, 16)}… · ${r.original.archivos.length} archivo(s)</div>
     ${lec ? `<h3 style="margin:0">Borrador (${r.revisiones.length ? "revisión " + r.revisiones.length + " del asesor" : "lectura " + esc(lec.motor)})</h3>
     ${dudasG.map((d) => `<div class="warn">${esc(d)}</div>`).join("")}
@@ -860,11 +980,15 @@ async function openReg(id) {
   const dlg = $("dlg"); dlg.showModal();
   const close = () => { dlg.close(); urls.forEach(URL.revokeObjectURL); };
   $("cerrar").onclick = close;
+  const anotar = async (capa, msj) => { await agregarCapa(r.id, "seguimientos", { creado: new Date().toISOString(), ...capa, sha256: await shaTxt(capa.texto), autor: "asesor (este teléfono)" }); close(); render(); await openReg(r.id); if ($("segBox")) $("segBox").open = true; $("dmsg").innerHTML = `<span class="ok">${msj || "Agregado."}</span> El original no cambió.`; document.dispatchEvent(new CustomEvent("fp:consulta")); };
   if ($("gSeg")) $("gSeg").onclick = async () => {
-    const t = $("segTxt").value.trim(); if (!t) { $("dmsg").textContent = "Escribe o pega el texto primero."; return; }
-    await agregarCapa(r.id, "seguimientos", { creado: new Date().toISOString(), tipo: $("segTipo").value, texto: t, sha256: await shaTxt(t), autor: "asesor (este teléfono)" });
-    close(); render(); await openReg(r.id); $("dmsg").innerHTML = '<span class="ok">Agregado.</span> El original no cambió.';
+    const t = $("segTxt").value.trim(), tipo = $("segTipo").value; if (!t) { $("dmsg").textContent = "Escribe o pega el texto primero."; return; }
+    await anotar({ tipo, texto: t, ...(tipo === "muestra" ? { muestra: $("segMuestra").value } : {}), ...(tipo === "compromiso" && $("segPara").value ? { para: $("segPara").value } : {}) });
   };
+  if ($("segMuestra")) $("segTipo").onchange = () => { $("segMuestra").hidden = $("segTipo").value !== "muestra"; $("segParaL").hidden = $("segTipo").value !== "compromiso"; };
+  for (const b of $("dlgIn").querySelectorAll("[data-cumplido]")) b.onclick = () => anotar({ tipo: "cumplido", texto: "Compromiso cumplido", de: b.dataset.cumplido }, "Compromiso cumplido.");
+  if ($("vinBox")) $("vinBox").ontoggle = async () => { if ($("vinBox").open) await dibujarVinculos(r, anotar); };
+  if ($("flujo")) dibujarFlujo(r, consulta, todos, async () => { close(); render(); await openReg(r.id); });
   if ($("alcEd")) {
     const s0 = sectores.find((s) => s.id === r.sector.id && s.id !== TODO.id); // un registro normal parte mostrando su predio y sector
     let nuevo = null;
@@ -891,6 +1015,23 @@ async function openReg(id) {
       .map((el) => ({ categoria: el.querySelector("[data-f=categoria]").value, texto: el.querySelector("[data-f=texto]").value, labor: el.querySelector("[data-f=labor]").value || null, frase_origen: el.dataset.frase || "", fuente: el.dataset.fuente || null, temas: JSON.parse(el.dataset.temas || "[]") }));
     const nr = await agregarCapa(r.id, "revisiones", { creado: new Date().toISOString(), sector_confirmado: $("secConf").value, items: its, autor: "asesor (este teléfono)" });
     $("dmsg").innerHTML = `<span class="ok">Revisión ${nr.revisiones.length} guardada. El original y la lectura automática se conservan.</span>`; render();
+  };
+}
+/* Vincular: se elige entre lo que la ficha sabe del predio (también sin señal, si ya se consultó) y las visitas de este teléfono.
+   Queda como una capa más con el identificador de cada registro: no se copia ni se cambia ninguno. */
+async function dibujarVinculos(r, anotar) {
+  const c = FPConsultas.deRegistro(r), ya = new Set((r.seguimientos || []).flatMap((s) => (s.vinculos || []).map((v) => v.id)));
+  if (!c.predios.length || c.predios.includes("varios")) { $("vinIn").innerHTML = '<p class="note">Primero asocia la consulta a un predio.</p>'; return; }
+  const locales = (await allRegs()).filter((x) => x.id !== r.id && !x.original.recibido && !x.original.evento && FPConsultas.deRegistro({ ...x, original: { ...x.original, recibido: {} } }).predios.some((p) => c.predios.includes(p)))
+    .map((x) => ({ id: "cap:" + x.id, en: x.creado, grupo: "visita", clase: "observación directa", lugar: lugarTxt(x), texto: baseTexto(x) || "(audio o foto sin texto)" }));
+  let base = [], falla = ""; try { base = window.__central ? await window.__central.vinculables(c.predios) : []; } catch (e) { falla = e.message || String(e); }
+  const enTel = new Set(locales.map((x) => x.id)), lista = [...locales, ...base.filter((x) => !enTel.has(x.id.split(":").slice(0, 2).join(":")))].filter((x) => !ya.has(x.id) && !x.id.startsWith("cap:" + r.id)).sort((a, b) => String(b.en).localeCompare(String(a.en))).slice(0, 80);
+  if (!$("vinIn")) return;
+  $("vinIn").innerHTML = (falla ? `<p class="note">La ficha no está disponible (${esc(falla)}). Se muestran solo los registros de este teléfono.</p>` : "") + (lista.length ? `<div class="lista vin">${lista.map((x, i) => `<label class="chk"><input type="checkbox" data-v="${i}"> <span><b>${esc(FPConsultas.GRUPOS[x.grupo] || x.grupo)}</b> · ${esc(String(x.en).slice(0, 10))} · ${esc(x.lugar)}<br>${esc(x.texto.slice(0, 140))}</span></label>`).join("")}</div><button class="b" id="gVin">Vincular lo marcado</button>` : '<p class="note">No hay otros registros de este predio.</p>');
+  if ($("gVin")) $("gVin").onclick = async () => {
+    const v = [...$("vinIn").querySelectorAll("input:checked")].map((x) => lista[+x.dataset.v]).map((x) => ({ id: x.id, en: x.en, grupo: x.grupo, clase: x.clase, lugar: x.lugar, texto: x.texto.slice(0, 200) }));
+    if (!v.length) { $("dmsg").textContent = "Marca al menos un registro."; return; }
+    await anotar({ tipo: "vinculo", texto: v.map((x) => `${FPConsultas.GRUPOS[x.grupo] || x.grupo} ${String(x.en).slice(0, 10)} ${x.lugar}`).join("; "), vinculos: v }, `${v.length} registro(s) vinculado(s).`);
   };
 }
 function itemHTML(it, i) {
@@ -1356,9 +1497,10 @@ openDB().then(async (d) => {
     await setAj(LLAVE_T, m[1]); $("respMsg").innerHTML = '<span class="ok">Teléfono vinculado al respaldo automático cifrado.</span>';
     render(); programarAutoRespaldo(1500);
   });
+  await recogerCompartido(); document.addEventListener("visibilitychange", () => { if (!document.hidden) recogerCompartido(); });
   await abrirEtiqueta(); addEventListener("hashchange", () => abrirEtiqueta());
   render(); net().then(autoSync); avisoProteccion(); iniciarGps(); setInterval(() => programarAutoRespaldo(1000), 600000);
   try { navigator.storage?.persist?.(); } catch (e) {}
 }).catch((e) => { $("fatal").hidden = false; $("fatal").textContent = "Este navegador no permite guardar datos aquí (" + (e?.message || e) + "). No uses esta vista para capturar."; $("guardar").disabled = true; });
-window.__fp = { elegir, fichaDesdeBase, combinarFicha, sel: () => ({ predio: state.predio, sector: state.sector }), autoRespaldo, transitoRevisar: async () => { await revisarLlegadaPC(await getAj(LLAVE_T, "")); render(); }, transitoCola: () => getAj(COLA_T, []), ficha: () => FICHA, allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), revisarLugar, diaLocal, grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura };
+window.__fp = { recibir, recogerCompartido, abrir: openReg, lugaresDe, elegir, fichaDesdeBase, combinarFicha, sel: () => ({ predio: state.predio, sector: state.sector }), autoRespaldo, transitoRevisar: async () => { await revisarLlegadaPC(await getAj(LLAVE_T, "")); render(); }, transitoCola: () => getAj(COLA_T, []), ficha: () => FICHA, allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), revisarLugar, diaLocal, grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura };
 })();

@@ -45,7 +45,7 @@ const fF = path.join(OUT, "ficha.json"); fs.writeFileSync(fF, JSON.stringify(fic
     check(new Set(carpeta).size === 4, "dos envíos seguidos del mismo equipo en el mismo minuto tampoco se pisan");
     check((await regs(C)).length === 1 && (await regs(T)).length === 3, "sin recuperar nada, cada equipo muestra solo lo suyo");
     check(/1 nuevo/.test(await recuperar(C, z1)) && (await regs(C)).length === 2, "el computador recupera la consulta del teléfono desde el paquete de OneDrive");
-    await C.click(`[data-open="${r1.id}"]`); await C.waitForSelector("#dlg[open]"); await C.selectOption("#segTipo", "respuesta"); await C.fill("#segTxt", "Respuesta sintética desde el computador."); await C.click("#gSeg"); await C.waitForFunction(() => document.querySelectorAll("#segBox .capa").length === 1); await C.click("#cerrar");
+    await C.click(`[data-open="${r1.id}"]`); await C.waitForSelector("#dlg[open]"); await C.evaluate(() => { const d = document.getElementById("segBox"); if (d) d.open = true; }); await C.selectOption("#segTipo", "respuesta"); await C.fill("#segTxt", "Respuesta sintética desde el computador."); await C.click("#gSeg"); await C.waitForFunction(() => document.querySelectorAll("#segBox .capa").length === 1); await C.click("#cerrar");
     const z3 = await respaldar(C);
     check(/actualizado/.test(await recuperar(T, z3)), "el teléfono recibe la respuesta escrita en el computador");
     const t = (await regs(T)).find((r) => r.id === r1.id), k = (await regs(C)).find((r) => r.id === r1.id);

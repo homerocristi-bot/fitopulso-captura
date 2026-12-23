@@ -25,7 +25,7 @@ const MENSAJE = "Hola 👋, en el sector 1 hay manchas en las hojas.\n¿Hay que 
   };
   const regs = (p) => p.evaluate(async () => (await window.__fp.allRegs()).sort((a, b) => a.creado.localeCompare(b.creado)));
   const guardar = async (p) => { const n = (await regs(p)).length; await p.click("#guardarBar"); for (let i = 0; i < 100 && (await regs(p)).length === n; i++) await sleep(50); await p.waitForFunction(() => /Guardado y verificado/.test(document.getElementById("msg").textContent)); return (await regs(p)).pop(); };
-  const anotar = async (p, tipo, t) => { const n = (await p.$$("#segBox .capa")).length; await p.selectOption("#segTipo", tipo); await p.fill("#segTxt", t); await p.click("#gSeg"); await p.waitForFunction((n) => document.querySelectorAll("#segBox .capa").length === n + 1 && /Agregado/.test(document.getElementById("dmsg").textContent), n); };
+  const anotar = async (p, tipo, t) => { const n = (await p.$$("#segBox .capa")).length; await p.evaluate(() => { const d = document.getElementById("segBox"); if (d) d.open = true; }); await p.selectOption("#segTipo", tipo); await p.fill("#segTxt", t); await p.click("#gSeg"); await p.waitForFunction((n) => document.querySelectorAll("#segBox .capa").length === n + 1 && /Agregado/.test(document.getElementById("dmsg").textContent), n); };
   try {
     // ---------- teléfono ----------
     const T = await abrir("tel", { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, permissions: ["geolocation", "clipboard-read", "clipboard-write"] }); let p = T.p;

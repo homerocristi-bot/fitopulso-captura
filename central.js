@@ -4,13 +4,15 @@
    llevan su usuario en la clave, se borran al salir, y en este teléfono no puede entrar otra persona sin borrar sus datos.
    El predio y el sector son los mismos elegidos arriba para la captura (una sola elección). */
 (function () {
-  const VERSION = "central 2026.12.23-u7";
+  const VERSION = "central 2026.12.23-u8";
   const API = FPSesion.API_BASE, CLAVE = FPSesion.CLAVE_PUBLICA; // clave publicable del proyecto (no secreta)
   const $ = (id) => document.getElementById(id);
   const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fecha = (s) => { if (!s) return ""; const d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString("es-CL", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Santiago" }); };
   const hora = (s) => new Date(s).toLocaleString("es-CL", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Santiago" });
-  const CLASE = { "hecho documentado": ["original", "st1"], "decisión registrada": ["decisión", "st2"], "interpretación o propuesta validada por el asesor": ["validada", "st1"], "interpretación o propuesta sin validar": ["propuesta sin validar", "st0"] };
+  const CLASE = { "declarado, sin comprobar": ["declarado, sin comprobar", "st0"], "declarado y comprobado por el asesor": ["declarado y comprobado", "st1"], "declarado y descartado por el asesor": ["declarado, descartado", "stE"],
+    "medición": ["medición", "st1"], "observación directa": ["observado", "st1"], "anotación del asesor": ["anotación", "st1"], "hipótesis sin validar": ["hipótesis sin validar", "st0"], "diagnóstico validado por el asesor": ["diagnóstico validado", "st2"],
+     "hecho documentado": ["original", "st1"], "decisión registrada": ["decisión", "st2"], "interpretación o propuesta validada por el asesor": ["validada", "st1"], "interpretación o propuesta sin validar": ["propuesta sin validar", "st0"] };
   const TIPO = { observacion: "observación", medicion_suelo: "medición de suelo", medicion: "medición", analisis: "análisis", documento: "documento", parametro_suelo: "parámetro de suelo", interpretacion: "interpretación", calculo: "cálculo", recomendacion: "recomendación", aprobacion: "aprobación", validacion: "validación", programacion: "orden", ejecucion: "ejecución", riego: "riego", nota: "nota", evento: "evento", verificacion: "verificación", evaluacion: "evaluación", suspension: "suspensión" };
   const st = (c) => { const [t, k] = CLASE[c] || [c || "", "st0"]; return `<span class="st ${k}">${esc(t)}</span>`; };
 
@@ -163,10 +165,29 @@
     { id: "resumen", nombre: "Resumen" },
     { id: "analisis", nombre: "Análisis" },
     { id: "linea", nombre: "Línea de tiempo" },
+    { id: "documentos", nombre: "Documentos" },
     { id: "informes", nombre: "Informes", previsto: true },
     { id: "chat", nombre: "Chat FitoPulso", previsto: true },
   ];
-  let fichaAct = null, lineaAct = [], enAct = null;
+  let fichaAct = null, lineaAct = [], enAct = null, consultasAct = [], aplicadoAct = [];
+  /* Consultas: lo de la base más lo que está solo en este teléfono. Si la base todavía no tiene la función, se ven las del teléfono. */
+  async function leerConsultas(p, l) {
+    let base = []; try { base = (await rpc("app_consultas", { p_lugar: l, p_todas: true })).datos || []; } catch (e) {}
+    return FPConsultas.juntar(base, window.__fp ? await window.__fp.allRegs() : [], p, l);
+  }
+  const GRUPO = (x) => (x.tipo === "analisis" ? "analisis" : /^medicion/.test(x.tipo) ? "medicion" : x.tipo === "ejecucion" ? "ejecucion" : x.tipo === "recomendacion" ? (x.clase_informacion === "interpretación o propuesta sin validar" ? "propuesta" : "recomendacion") : x.tipo === "observacion" ? "visita" : x.tipo === "documento" ? "nota" : "");
+  async function vinculables(ps) {
+    const out = [];
+    for (const p of ps) { if (!predios.some((x) => x.id === p)) continue; const { datos } = await rpc("app_linea", { p_lugar: p, p_limite: 150 });
+      for (const x of datos || []) { const g = GRUPO(x); if (g && !x.corregido && !/^declarado|^anotación/.test(x.clase_informacion)) out.push({ id: x.id, en: x.fecha, grupo: g, clase: x.clase_informacion, lugar: x.lugar, texto: x.texto || TIPO[x.tipo] || x.tipo }); } }
+    return out;
+  }
+  /* Todo lo del predio que sirve de antecedente. Cada lectura es independiente: si una falta (o la base no la tiene), siguen las otras. */
+  async function antecedentes(p) {
+    const leer = async (fn, a) => { try { return (await rpc(fn, a)).datos; } catch (e) { return null; } };
+    const { datos: linea } = await rpc("app_linea", { p_lugar: p, p_limite: 150 }), [aplicaciones, analisis] = await Promise.all([leer("app_aplicaciones", { p_lugar: p }), leer("app_analisis", { p_predio: p })]);
+    return { linea: linea || [], aplicaciones: aplicaciones || [], analisis };
+  }
   async function ficha() {
     const el = $("ceFicha"); const p = predioAct(); if (!p) { el.innerHTML = predios.length ? SIN_PREDIO : '<p class="note">Entra con tu usuario (sección 4) para ver tus predios.</p>'; return; }
     if (!lugar || (lugar !== p.id && !(p.sectores || []).some((s) => s.id === lugar))) lugar = p.id;
@@ -174,6 +195,8 @@
     el.innerHTML = '<p class="note">Consultando…</p>';
     try {
       const [{ datos: f, en }, { datos: linea }] = await Promise.all([rpc("app_ficha", { p_lugar: lugar }), rpc("app_linea", { p_lugar: lugar, p_limite: 150 })]);
+      consultasAct = await leerConsultas(p.id, lugar);
+      try { aplicadoAct = (await rpc("app_aplicaciones", { p_lugar: lugar })).datos || []; } catch (e) { aplicadoAct = []; }
       fichaAct = f; lineaAct = linea || []; enAct = en;
       const L = f.lugar || {};
       const chips = `<div class="chips" id="ceLugares"><button class="chip" data-l="${esc(p.id)}" aria-pressed="${lugar === p.id}">Todo el predio</button>${(p.sectores || []).map((s) => `<button class="chip" data-l="${esc(s.id)}" aria-pressed="${lugar === s.id}">${esc(s.codigo)}</button>`).join("")}</div>`;
@@ -194,16 +217,25 @@
     panel = id; localStorage.setItem("fp-central-panel", id);
     for (const b of document.querySelectorAll("#cePaneles [data-panel]")) b.setAttribute("aria-selected", b.dataset.panel === id);
     const el = $("cePanel"); if (!el) return;
-    ({ resumen: panelResumen, analisis: panelAnalisis, linea: panelLinea, informes: panelInformes, chat: panelChat }[id] || panelResumen)(el);
+    ({ resumen: panelResumen, analisis: panelAnalisis, linea: panelLinea, documentos: panelDocumentos, informes: panelInformes, chat: panelChat }[id] || panelResumen)(el);
   }
+  /* Lo aplicado va aparte de lo recomendado y con su etiqueta: una declaración del encargado no es una aplicación comprobada. */
+  const cuanto = (a) => esc(a.estado) + (a.cantidad ? `: ${esc(a.cantidad)}` : "");
+  const aplicadoHtml = (a) => `<div class="item"><span><b>${cuanto(a)}</b> ${st(a.clase)}</span><span>${esc((a.texto || "").slice(0, 260))}</span>` +
+    `<span class="note">${/^declarado/.test(a.clase) ? "declarado" : "registrado"} el ${esc(fecha(a.en))}${a.fecha_desconocida ? " · fecha de aplicación: sin dato" + (a.periodo ? " (" + esc(a.periodo) + ")" : "") : ""}</span>` +
+    (a.de.length ? `<details class="more"><summary>Lo recomendado (${a.de.length})</summary>${a.de.map((r) => `<div class="hx"><span class="note">${esc(fecha(r.en))}</span> ${esc(r.texto)}${r.vigente ? "" : ' <span class="st stE">reemplazada</span>'}</div>`).join("")}</details>` : '<span class="note">Sin recomendación vinculada.</span>') + "</div>";
+  const estadoDe = (x) => { const a = aplicadoAct.find((y) => y.de.some((r) => r.id === x.hecho)); return a && a.estado !== "aplicado" ? cuanto(a) + (/^declarado/.test(a.clase) ? " (declarado)" : "") : esc(x.estado) + (/^(sin programar|programada)$/.test(x.estado) ? " · sin registro de aplicación" : ""); };
   function panelResumen(el) {
     const fv = (fichaAct && fichaAct.ficha) || {};
     const ua = Object.entries(fv.ultimo_analisis || {});
-    el.innerHTML = (fv.ultimo_informe && fv.ultimo_informe.hecho ? `<p class="note">Último informe: ${esc(fecha(fv.ultimo_informe.fecha))}.</p>` : '<p class="note">Sin informe registrado.</p>') +
-      ((fv.decisiones_vigentes || []).length ? `<h3>Decisiones vigentes</h3>` + fv.decisiones_vigentes.map((x) => `<div class="item">${esc(x.opcion || x.producto || x.hecho)}<span class="note">${esc(x.estado)} · ${esc(fecha(x.fecha))}</span></div>`).join("") : "") +
+    el.innerHTML = FPConsultas.html(consultasAct, { st }) + (fv.ultimo_informe && fv.ultimo_informe.hecho ? `<p class="note">Último informe: ${esc(fecha(fv.ultimo_informe.fecha))}.</p>` : '<p class="note">Sin informe registrado.</p>') +
+      ((fv.decisiones_vigentes || []).length ? `<h3>Decisiones vigentes</h3>` + fv.decisiones_vigentes.map((x) => `<div class="item">${esc(x.opcion || x.producto || x.hecho)}<span class="note">aprobada el ${esc(fecha(x.fecha))} · ${estadoDe(x)}</span></div>`).join("") : "") +
+      (aplicadoAct.length ? `<section id="ceAplicado"><h3>Lo aplicado</h3>${aplicadoAct.slice(0, 5).map(aplicadoHtml).join("")}${aplicadoAct.length > 5 ? `<details class="more"><summary>Ver ${aplicadoAct.length - 5} más</summary>${aplicadoAct.slice(5).map(aplicadoHtml).join("")}</details>` : ""}</section>` : "") +
       (ua.length ? `<h3>Últimos análisis</h3>` + ua.map(([k, a]) => `<div class="item"><b>${esc(k)}</b><span class="note">${esc(fecha(a.fecha))}</span></div>`).join("") + '<p class="note">El detalle y la evolución están en «Análisis».</p>' : "") +
       `<h3>Lo más reciente</h3>` + (lineaAct.length ? lineaAct.slice(0, 5).map(fila).join("") + (lineaAct.length > 5 ? '<p class="note">Todo el historial está en «Línea de tiempo».</p>' : "") : '<p class="note">Sin registros.</p>');
+    for (const b of el.querySelectorAll("[data-consulta-reg]")) b.onclick = () => window.__fp.abrir(b.dataset.consultaReg);
   }
+  document.addEventListener("fp:consulta", async () => { const p = predioAct(); if (!p || pestana !== "ficha" || !fichaAct) return; consultasAct = await leerConsultas(p.id, lugar || p.id); if (panel === "resumen" && $("cePanel")) panelResumen($("cePanel")); });
   function panelLinea(el) { el.innerHTML = `<h3>Línea de tiempo</h3>` + (lineaAct.length ? lineaAct.map(fila).join("") : '<p class="note">Sin registros.</p>'); }
   /* Análisis: una consulta por predio (app_analisis, ~0,3 s en el predio más grande); el sector se filtra aquí sin volver a consultar. */
   const analisisCache = {}; let estadoAn = { clase: "", param: "" };
@@ -217,6 +249,45 @@
       const pintar = () => { el.innerHTML = aviso(P && P.en) + FPAnalisis.html(P, Object.assign({ lugar: c.lugar }, estadoAn)); FPAnalisis.conectar(el, estadoAn, (n) => { estadoAn = { clase: n.clase, param: n.param }; pintar(); }); };
       pintar();
     } catch (e) { falla(el, e); }
+  }
+  /* Documentos (NG-FUE-1): los originales vinculados a los datos de este predio o sector (app_fuentes, solo lectura, RLS).
+     El original oficial queda en OneDrive (ruta + huella). Si existe copia de consulta privada (PDF aprobados, fotos reducidas),
+     se abre con un enlace firmado que dura 5 minutos; la copia tiene su propia huella y apunta al original. */
+  const GRUPOS = [["informe", "Informes aprobados"], ["analisis", "Análisis de laboratorio"], ["planilla", "Planillas"], ["foto", "Fotos"], ["audio", "Audios"], ["documento", "Otros documentos"], ["datos", "Datos y respaldos"]];
+  const kb = (b) => (!b ? "" : b >= 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(b / 1024)) + " KB");
+  let docsAct = [];
+  async function panelDocumentos(el) {
+    const c = contexto(); if (!c) return;
+    el.innerHTML = '<p class="note">Consultando documentos…</p>';
+    try {
+      const { datos, en } = await rpc("app_fuentes", { p_lugar: c.lugar });
+      // copias de consulta registradas (E2): si la consulta falla o aún no existe en la base, los documentos se muestran igual
+      const copias = await rpc("app_copias_consulta", { p_lugar: c.lugar }).then((r) => r.datos || []).catch(() => []);
+      if (panel !== "documentos" || !$("cePanel")) return;
+      const porSha = Object.fromEntries(copias.map((x) => [x.sha_original, x.consulta]));
+      docsAct = (datos || []).map((d) => (porSha[d.sha256] ? Object.assign({}, d, { consulta: porSha[d.sha256] }) : d));
+      if (!docsAct.length) { el.innerHTML = aviso(en) + '<p class="note">Todavía no hay documentos vinculados a este lugar en el núcleo.</p>'; return; }
+      el.innerHTML = aviso(en) + `<p class="note">${docsAct.length} documento(s). El original oficial está en OneDrive; aquí se ve dónde y con qué huella.</p>` +
+        GRUPOS.map(([g, t]) => { const xs = docsAct.map((d, i) => [d, i]).filter(([d]) => d.grupo === g); if (!xs.length) return "";
+          return `<h3>${esc(t)} <small class="note">(${xs.length})</small></h3>` + xs.map(([d, i]) => `<div class="item doc" data-doc="${i}"><b>${esc(d.nombre)}</b>` +
+            `<span class="note">${esc(fecha(d.fecha))}${(d.lugares || []).length ? " · " + esc(d.lugares.join(", ")) : ""} · ${d.datos} dato(s) vinculado(s)${d.bytes ? " · " + kb(d.bytes) : ""}</span>` +
+            (d.consulta && d.consulta.ruta ? `<button type="button" data-abrir="${i}">Abrir${d.consulta.reducida ? " (copia reducida)" : ""}</button>` : d.uri ? `<a href="${esc(d.uri)}" target="_blank" rel="noopener">Abrir</a>` : "") +
+            `<span class="note ruta">Original: ${esc(d.ruta)} · huella ${esc(String(d.sha256).slice(0, 12))}…</span></div>`).join(""); }).join("");
+      el.onclick = (e) => { const b = e.target.closest("[data-abrir]"); if (b) abrirCopia(docsAct[+b.dataset.abrir], b); };
+    } catch (e) { falla(el, e); }
+  }
+  async function abrirCopia(d, btn) {
+    const w = window.open("", "_blank"); // se abre ya (en el toque) para que el teléfono no lo bloquee; la dirección llega después
+    const m = btn.parentElement.querySelector(".msg") || btn.insertAdjacentElement("afterend", Object.assign(document.createElement("span"), { className: "note msg" }));
+    try {
+      const token = await FPSesion.token(); if (!token) throw new Error("sin señal o sesión vencida: el documento no se puede abrir ahora");
+      const ruta = String(d.consulta.ruta).split("/").map(encodeURIComponent).join("/");
+      const r = await fetch(API + "/storage/v1/object/sign/" + encodeURIComponent(d.consulta.bucket || "consulta") + "/" + ruta, { method: "POST", headers: { apikey: CLAVE, authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ expiresIn: 300 }) });
+      const b = await r.json().catch(() => null);
+      if (!r.ok || !b || !(b.signedURL || b.signedUrl)) throw new Error((b && (b.message || b.error)) || "no se pudo abrir (" + r.status + ")");
+      const url = API + "/storage/v1" + (b.signedURL || b.signedUrl);
+      if (w) w.location.href = url; else location.href = url; m.textContent = "";
+    } catch (e) { if (w) w.close(); m.textContent = e.message || String(e); }
   }
   function panelInformes(el) {
     const fv = (fichaAct && fichaAct.ficha) || {};
@@ -333,7 +404,7 @@
 
   $("bqIr").onclick = buscar; $("bqTexto").onkeydown = (e) => { if (e.key === "Enter") buscar(); };
   $("ceRefrescar").onclick = refrescar;
-  window.__central = { VERSION, refrescar, rpc, contexto, PANELES, abrirPanel, predio: () => predioAct(), guardarHoja, textoHoja: (sel) => textoHoja(ultimoInicio, sel), salir, olvidarTelefono, limpiarLocal };
+  window.__central = { VERSION, antecedentes, vinculables, refrescar, rpc, contexto, PANELES, abrirPanel, predio: () => predioAct(), guardarHoja, textoHoja: (sel) => textoHoja(ultimoInicio, sel), salir, olvidarTelefono, limpiarLocal };
   estadoAcceso();
   if (!recuperando) setTimeout(refrescar, 600); // al volver del enlace del correo no se tapa el aviso
 })();
