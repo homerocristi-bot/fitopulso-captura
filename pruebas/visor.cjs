@@ -17,7 +17,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const ctx = await chromium.launchPersistentContext(path.join(OUT, "perfil"), { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, locale: "es-CL" });
   const page = ctx.pages()[0] || await ctx.newPage(); const errores = []; page.on("pageerror", (e) => errores.push(e.message));
   try {
-    await page.goto(URL_APP); await page.waitForFunction(async () => { try { await window.__fp.allRegs(); return true; } catch (e) { return false; } }, null, { timeout: 20000 });
+    await page.goto(URL_APP); await page.waitForFunction(() => window.__fp && document.getElementById("transitoEstado").textContent.length > 0, null, { timeout: 20000 }); // base local lista (una función async aquí no espera: su promesa ya cuenta como verdadera)
     await page.setInputFiles("#fFoto", foto); await page.waitForSelector(".att img", { timeout: 8000 });
     const mini = await page.$eval(".att img", (i) => i.getBoundingClientRect().width);
     check(mini <= 100, "la foto aparece como miniatura", Math.round(mini) + " px");
