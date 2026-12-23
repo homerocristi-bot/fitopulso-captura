@@ -21,12 +21,10 @@ const abrirDocs = async (p) => { await p.click('#cePaneles [data-panel="document
   await A.p.click('#ceTabs [data-t="ficha"]'); await A.p.waitForFunction(() => /Línea de tiempo/.test(document.getElementById("ceFicha").textContent), null, { timeout: 8000 });
   ok(/Documentos/.test(await A.p.textContent("#cePaneles")) && !/Documentos\s*\(previsto\)/.test(await A.p.textContent("#cePaneles")), "1 la ficha tiene el panel «Documentos» activo");
   await abrirDocs(A.p); const t = await A.p.textContent("#cePanel"); if (process.env.VER) console.log(await A.p.innerHTML("#cePanel")); if (process.env.FOTO) { await A.p.evaluate(() => { for (const e of document.querySelectorAll("body *")) if (getComputedStyle(e).position === "fixed" || getComputedStyle(e).position === "sticky") e.style.visibility = "hidden"; }); await A.p.locator("#cePanel").screenshot({ path: process.env.FOTO }); await A.p.evaluate(() => { for (const e of document.querySelectorAll("body *")) e.style.visibility = ""; }); }
-  ok(/6 documento\(s\)/.test(t), "2 predio completo: 6 documentos vinculados");
-  const orden = await A.p.$$eval("#cePanel > h3", (x) => x.map((e) => e.textContent.replace(/\s*\(\d+\)/, "")));
-  const plegado = await A.p.$eval("#cePanel details.otros-docs", (d) => ({ abierto: d.open, resumen: d.querySelector("summary").textContent, grupos: [...d.querySelectorAll("h3")].map((e) => e.textContent.replace(/\s*\(\d+\)/, "")), nombres: [...d.querySelectorAll(".item.doc b")].map((e) => e.textContent) })).catch(() => null);
-  ok(orden.join("|") === "Informes aprobados|Análisis de laboratorio|Fotos", "3 a la vista: informes primero, después análisis y lo que tiene copia para abrir (foto reducida)");
-  ok(plegado && !plegado.abierto && /Otros originales \(3\)/.test(plegado.resumen) && plegado.grupos.join("|") === "Planillas|Audios|Datos y respaldos" && !plegado.nombres.some((x) => /Informe/.test(x)),
-    "3b audios, planillas y respaldos sin copia quedan plegados en «Otros originales» (cerrado, no se borran; informes nunca ahí)");
+  ok(/3 documento\(s\) para abrir o leer/.test(t), "2 predio completo: 3 documentos para abrir o leer (informe, análisis y foto con copia)");
+  const orden = await A.p.$$eval("#cePanel h3", (x) => x.map((e) => e.textContent.replace(/\s*\(\d+\)/, "")));
+  ok(orden.join("|") === "Informes aprobados|Análisis de laboratorio|Fotos", "3 solo lo que se abre o lee: informes, análisis y la foto con copia");
+  ok(!(await docs(A.p)).some((x) => /\.webm|\.xlsx|\.json/.test(x)) && !(await A.p.$("#cePanel details")), "3b audios, planillas y respaldos sin copia no se listan (siguen en OneDrive y en la base)");
   ok(!(await docs(A.p)).some((x) => /ajeno/i.test(x)), "4 nada de otro predio u organización");
   ok(/Original: OneDrive\/Documentos\/FitoPulso_NG\/informes_agronomicos\/2026-12-09_jornada/.test(t) && /huella aaaa00000000…/.test(t), "5 cada documento dice dónde está el original oficial y su huella");
   ok(/2 dato\(s\) vinculado\(s\)/.test(t) && /(09|10) dic\.? 2026/.test(t), "6 informe con su fecha y los datos que se basan en él");
@@ -35,9 +33,9 @@ const abrirDocs = async (p) => { await p.click('#cePaneles [data-panel="document
   ok(/\/storage\/v1\/object\/sign\/consulta\/aaaa0{59}1\.pdf\?token=prueba-u-ana-0001/.test(pop.url()), "8 «Abrir» del informe usa un enlace firmado de su copia registrada (registro de copias), con la sesión de quien entra");
   await pop.close().catch(() => {});
   await A.p.click('#ceLugares [data-l="s2"]'); await A.p.waitForFunction(() => /S2 · Predio prueba/.test(document.getElementById("ceFicha").textContent), null, { timeout: 8000 }); await abrirDocs(A.p);
-  ok((await docs(A.p)).sort().join("|") === "Analisis prueba.xlsx|foto_S2.jpg|suelo_S2_lab.pdf", "9 al elegir S2 muestra solo los documentos de S2");
+  ok((await docs(A.p)).sort().join("|") === "foto_S2.jpg|suelo_S2_lab.pdf", "9 al elegir S2 muestra solo los documentos útiles de S2");
   await A.c.setOffline(true); await A.p.click('#cePaneles [data-panel="resumen"]'); await abrirDocs(A.p);
-  ok(/Sin conexión/.test(await A.p.textContent("#cePanel")) && (await docs(A.p)).length === 3, "10 sin señal muestra la última lista consultada, avisando la hora");
+  ok(/Sin conexión/.test(await A.p.textContent("#cePanel")) && (await docs(A.p)).length === 2, "10 sin señal muestra la última lista consultada, avisando la hora");
   A.p.once("popup", (x) => x.close().catch(() => {})); await A.p.click("#cePanel [data-abrir]"); await sleep(600);
   ok(/no se puede abrir|sin señal|Failed|fetch/i.test(await A.p.textContent("#cePanel .msg")), "11 sin señal, «Abrir» explica que ahora no se puede (no queda colgado)");
   await A.c.setOffline(false);

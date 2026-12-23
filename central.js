@@ -4,7 +4,7 @@
    llevan su usuario en la clave, se borran al salir, y en este teléfono no puede entrar otra persona sin borrar sus datos.
    El predio y el sector son los mismos elegidos arriba para la captura (una sola elección). */
 (function () {
-  const VERSION = "central 2026.12.23-u9";
+  const VERSION = "central 2026.12.23-u10";
   const API = FPSesion.API_BASE, CLAVE = FPSesion.CLAVE_PUBLICA; // clave publicable del proyecto (no secreta)
   const $ = (id) => document.getElementById(id);
   const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -267,19 +267,18 @@
       const porSha = Object.fromEntries(copias.map((x) => [x.sha_original, x.consulta]));
       docsAct = (datos || []).map((d) => (porSha[d.sha256] ? Object.assign({}, d, { consulta: porSha[d.sha256] }) : d));
       if (!docsAct.length) { el.innerHTML = aviso(en) + '<p class="note">Todavía no hay documentos vinculados a este lugar en el núcleo.</p>'; return; }
-      // A la vista: informes aprobados, análisis y todo lo que tenga copia para abrir. Lo demás (fotos, audios, planillas, respaldos)
-      // queda plegado en «Otros originales»: no se borra nada y cada uno sigue con su ruta en OneDrive y su huella (pedido del director 23-12).
+      // Solo lo que se puede abrir o leer: informes aprobados, análisis y todo lo que tenga copia para abrir (pedido del director 23-12).
+      // Fotos, audios, planillas y respaldos sin copia NO se listan aquí: no se borra nada; siguen en OneDrive y en el catálogo de la base.
       const item = ([d, i]) => `<div class="item doc" data-doc="${i}"><b>${esc(d.nombre)}</b>` +
         `<span class="note">${esc(fecha(d.fecha))}${(d.lugares || []).length ? " · " + esc(d.lugares.join(", ")) : ""} · ${d.datos} dato(s) vinculado(s)${d.bytes ? " · " + kb(d.bytes) : ""}</span>` +
         (d.consulta && d.consulta.ruta ? `<button type="button" data-abrir="${i}">Abrir${d.consulta.reducida ? " (copia reducida)" : ""}</button>` : d.uri ? `<a href="${esc(d.uri)}" target="_blank" rel="noopener">Abrir</a>` : "") +
         `<span class="note ruta">Original: ${esc(d.ruta)} · huella ${esc(String(d.sha256).slice(0, 12))}…</span></div>`;
-      const aLaVista = (d) => d.grupo === "informe" || d.grupo === "analisis" || !!(d.consulta && d.consulta.ruta) || !!d.uri;
-      const grupos = (vista) => GRUPOS.map(([g, t]) => { const xs = docsAct.map((d, i) => [d, i]).filter(([d]) => d.grupo === g && aLaVista(d) === vista); if (!xs.length) return "";
-        return `<h3>${esc(t)} <small class="note">(${xs.length})</small></h3>` + xs.map(item).join(""); }).join("");
-      const nOtros = docsAct.filter((d) => !aLaVista(d)).length;
-      el.innerHTML = aviso(en) + `<p class="note">${docsAct.length} documento(s). El original oficial está en OneDrive; aquí se ve dónde y con qué huella.</p>` +
-        (grupos(true) || '<p class="note">No hay informes ni análisis vinculados a este lugar.</p>') +
-        (nOtros ? `<details class="otros-docs"><summary>Otros originales (${nOtros}): fotos, audios, planillas y respaldos</summary><p class="note">Se guardan como respaldo en OneDrive; se muestran solo para ubicarlos.</p>${grupos(false)}</details>` : "");
+      const util = (d) => d.grupo === "informe" || d.grupo === "analisis" || !!(d.consulta && d.consulta.ruta) || !!d.uri;
+      const nUtil = docsAct.filter(util).length;
+      el.innerHTML = aviso(en) + (nUtil ? `<p class="note">${nUtil} documento(s) para abrir o leer. El original oficial está en OneDrive.</p>` +
+        GRUPOS.map(([g, t]) => { const xs = docsAct.map((d, i) => [d, i]).filter(([d]) => d.grupo === g && util(d)); if (!xs.length) return "";
+          return `<h3>${esc(t)} <small class="note">(${xs.length})</small></h3>` + xs.map(item).join(""); }).join("")
+        : '<p class="note">Todavía no hay informes ni análisis para abrir en este lugar.</p>');
       el.onclick = (e) => { const b = e.target.closest("[data-abrir]"); if (b) abrirCopia(docsAct[+b.dataset.abrir], b); };
     } catch (e) { falla(el, e); }
   }

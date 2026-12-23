@@ -142,6 +142,3 @@ select.falta{border:2px solid var(--soil);background:var(--soilbg);font-weight:6
 .flujo li{margin:4px 0}
 .item.doc .ruta{word-break:break-all;font-size:12px}
 .item.doc button{align-self:flex-start}
-/* Documentos: originales secundarios plegados (fotos, audios, planillas, respaldos) */
-.otros-docs{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
-.otros-docs>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--muted,#666);font-size:15px}

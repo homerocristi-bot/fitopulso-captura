@@ -1,5 +1,5 @@
 /* Service worker: guarda la app completa en el teléfono para abrirla sin señal. */
-const CACHE = "fitopulso-captura-2026.12.23-u9";
+const CACHE = "fitopulso-captura-2026.12.23-u10";
 const ARCHIVOS = ["./", "index.html", "app.css", "app.js", "zip.js", "exif.js", "sync.js", "reglas.js", "transito.js", "resolver.js", "sesion.js", "analisis.js", "flujo.js", "consultas.js", "central.js", "respuestas.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 self.addEventListener("install", (e) => {
