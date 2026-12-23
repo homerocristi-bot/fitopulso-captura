@@ -156,3 +156,16 @@ details.visita-ant{margin-top:10px;border:1px solid var(--line);border-radius:10
 .queda{margin:0;font-size:16px}.queda:empty{display:none}
 .att .als{padding:4px 0 0}
 .att .alb{font-size:14px;padding:0 6px}
+
+/* gráfico de análisis: una línea por sector (u13) */
+.graf-tit{margin:12px 0 2px}
+#anSectores{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#anSectores .chip{min-height:40px;padding:6px 12px;display:inline-flex;align-items:center;gap:6px}
+#anSectores .sw{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c)}
+#anSectores .chip[aria-pressed="false"] .sw{opacity:.35}
+.sc0{--c:#2e9e5b}.sc1{--c:#2f7fd8}.sc2{--c:#e0892b}.sc3{--c:#b04fc9}.sc4{--c:#d6455d}.sc5{--c:#1aa6a6}.sc6{--c:#8a6d3b}.sc7{--c:#7a8a99}
+.graf-an g .ln{stroke:var(--c)}.graf-an g .pt{fill:var(--c)}.graf-an g .pt-ded{stroke:var(--c)}
+
+/* número de versión visible (23-12) */
+.pill.ver{background:#eef3ee;color:#1f3d2a;border:1px solid #c9d8cc}
+.pill.ver.nueva{white-space:normal;background:#fff3cd;color:#6b4b00;border-color:#e0b84a;cursor:pointer;font-weight:600}

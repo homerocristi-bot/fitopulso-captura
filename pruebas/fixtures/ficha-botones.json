@@ -1,802 +1,1147 @@
 {
-"app_linea": [
-{
-"fecha": "2026-12-23T18:00:19Z",
-"lugar": "PRUEBA",
-"tipo": "aprobacion",
-"clase_informacion": "decisión registrada",
-"corregido": false,
-"id": "inf:prueba:2026-12-23:corregida:aprobacion",
-"texto": "Recomendación Prueba 2026-12-23 CORREGIDA aprobada por el asesor (2026-12-23T18:00:19Z). Envío al predio sin confirmar.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-23T18:00:19Z",
-"lugar": "PRUEBA",
-"tipo": "documento",
-"clase_informacion": "decisión registrada",
-"corregido": false,
-"id": "inf:prueba:2026-12-23:corregida:documento",
-"texto": "PRUEBA N.º 2 · Versión 2 (reemplaza a la versión 1). Recomendación Prueba 2026-12-23 CORREGIDA (riego en 2 pulsos diarios y VP Filter en foliares). Reemplaza al PDF anterior. Ruta: OneDrive/Documentos/FitoPulso_NG/informes_agronomicos/2026-12-23_cliente/Prueba/Recomendacion Prueba 23 de Diciembre 2026 Cliente - CORREGIDA.pdf",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-23T18:00:19Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": false,
-"id": "inf:prueba:2026-12-23:corregida:rec:aplicacion-follaje-1",
-"texto": "Aplicación fitosanitaria (follaje primera) Mezcla por 100 L: Applaud 40 SC 100 cc, Proclaim Forte 25 g, Nutrafol Active 250 cc, Nutrafol Amino Plus 200 cc, VP Filter 200 cc, Keep 50 cc, ác. cítrico 30 g. Si no hay VP Filter: Sunblock 200 cc/100 L, solo y en día aparte. Carencia: no indicada (sin cosecha). Reingreso: 24 h.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-23T18:00:19Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": false,
-"id": "inf:prueba:2026-12-23:corregida:rec:aplicacion-follaje-2",
-"texto": "Aplicación fitosanitaria (follaje segunda) Mezcla por 100 L: Sivanto Prime 100 cc, Success 48 15 cc, Nutrafol Manganeso Plus 200 cc, Fitofos Zinc 200 cc, VP Filter 200 cc, Keep 50 cc, ác. cítrico 30 g. Si no hay VP Filter: Sunblock 200 cc/100 L, solo y en día aparte. Carencia: no indicada (sin cosecha). Reingreso: 4 h como mínimo, confirmar Sivanto en envase.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-23T18:00:19Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": false,
-"id": "inf:prueba:2026-12-23:corregida:rec:aplicacion-follaje-3",
-"texto": "Aplicación fitosanitaria (follaje tercera) Mezcla por 100 L: Coragen 15 cc, Tremen 100 cc, Nutrafol Amino Plus 300 cc, VP Filter 200 cc, Keep 50 cc, ác. cítrico 30 g. Si no hay VP Filter: Sunblock 200 cc/100 L, solo y en día aparte. Carencia: no indicada (sin cosecha). Reingreso: 4 h.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-23T18:00:19Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": false,
-"id": "inf:prueba:2026-12-23:corregida:rec:fertilizacion",
-"texto": "Fertirriego L1–L3 en el pulso 1, lunes a sábado, estanques de 580 L: A nitrato de calcio 39,9 kg; B nitrato de potasio 92 kg + nitrato de magnesio 36,9 kg + hierro EDDHA 6 % 4,7 kg (4 semanas); C ácido fosfórico 54 % 9,6 L. Por riego: L1 31,9 L, L2 32,2 L, L3 32,6 L (caudalímetro 478/483/489 L/h). Medir CE del gotero el primer día, juntando los 2 pulsos en un mismo vaso.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-23T18:00:19Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": false,
-"id": "inf:prueba:2026-12-23:corregida:rec:quito-root",
-"texto": "Quito Root 3 L/ha (L1 2,3 L; L2 2,4 L; L3 2,4 L), solo, en un riego sin fertilizante que reemplaza al primer pulso, con el suelo menos mojado.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-23T18:00:19Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": false,
-"id": "inf:prueba:2026-12-23:corregida:rec:riego",
-"texto": "Riego L1–L3 de lunes a sábado, 2 pulsos diarios de 7 min: pulso 1 a las 08:30 con fertilizante (1 agua, 4 fertilizante, 2 lavado; L1, L2, L3); pulso 2 solo agua, 1 hora después de terminar L3. Variador 44,5; 1 bar. Saltar los 2 pulsos si el suelo está muy mojado; no juntar dosis. EcoSalt suspendido por ahora.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-23T12:01:09Z",
-"lugar": "PRUEBA",
-"tipo": "aprobacion",
-"clase_informacion": "decisión registrada",
-"corregido": true,
-"id": "inf:prueba:2026-12-23:aprobacion",
-"texto": "Recomendación Prueba 2026-12-23 aprobada por el asesor (2026-12-23T12:01:09Z). Envío al predio sin confirmar.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-23T12:01:09Z",
-"lugar": "PRUEBA",
-"tipo": "documento",
-"clase_informacion": "decisión registrada",
-"corregido": true,
-"id": "inf:prueba:2026-12-23:documento",
-"texto": "Recomendación Prueba 2026-12-23 (PDF aprobado, plantas delgadas). Ruta: OneDrive/Documentos/FitoPulso_NG/informes_agronomicos/2026-12-23_cliente/Prueba/Recomendacion Prueba 23 de Diciembre 2026 Cliente.pdf",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-23T12:01:09Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": true,
-"id": "inf:prueba:2026-12-23:rec:aplicacion-follaje-2",
-"texto": "Aplicación fitosanitaria (follaje segunda) Mezcla por 100 L: Sivanto Prime 100 cc, Success 48 15 cc, Nutrafol Manganeso Plus 200 cc, Fitofos Zinc 200 cc, Keep 50 cc, ác. cítrico 30 g. Carencia: no indicada (sin cosecha). Reingreso: 4 h como mínimo, confirmar Sivanto en envase.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-23T12:01:09Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": true,
-"id": "inf:prueba:2026-12-23:rec:fertilizacion",
-"texto": "Fertirriego L1–L3 día por medio, estanques de 580 L: A nitrato de calcio 39,9 kg; B nitrato de potasio 92 kg + nitrato de magnesio 36,9 kg + hierro EDDHA 6 % 4,7 kg (4 semanas); C ácido fosfórico 54 % 9,6 L. Por riego: L1 54,6 L, L2 55,2 L, L3 55,9 L (caudalímetro 546/552/559 L/h). Medir CE del gotero en el primer riego.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-23T12:01:09Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": true,
-"id": "inf:prueba:2026-12-23:rec:quito-root",
-"texto": "Quito Root 3 L/ha (L1 2,3 L; L2 2,4 L; L3 2,4 L), solo, en un riego sin fertilizante, con el suelo menos mojado.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-23T12:01:09Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": true,
-"id": "inf:prueba:2026-12-23:rec:riego",
-"texto": "Riego L1–L3: día por medio, 14 min (4 agua, 6 fertilizante, 4 lavado); variador 44,5; 1 bar. Saltar si el suelo está muy mojado; no juntar dosis. EcoSalt suspendido por ahora.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-23T11:46:58Z",
-"lugar": "PRUEBA",
-"tipo": "ejecucion",
-"clase_informacion": "declarado, sin comprobar",
-"corregido": false,
-"id": "inf:prueba:2026-12-14:ejec:fertilizacion:declarada-2026-12-23",
-"texto": "De la recomendación del 14-12 se aplicó menos de la mitad del fertilizante (declarado por el director el 23-12).",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-23T11:46:58Z",
-"lugar": "PRUEBA",
-"tipo": "nota",
-"clase_informacion": "declarado, sin comprobar",
-"corregido": false,
-"id": "inf:prueba:2026-12-14:nota:productos-no-aplicados-2026-12-23",
-"texto": "De la recomendación del 14-12 no se aplicó ningún otro producto (Previcur al cuello y follaje semanas 1–3), declarado por el director el 23-12.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-16T13:39:06Z",
-"lugar": "PRUEBA",
-"tipo": "aprobacion",
-"clase_informacion": "decisión registrada",
-"corregido": false,
-"id": "inf:prueba:2026-12-14:aprobacion",
-"texto": "Informe de visita Prueba 2026-12-14 aprobado por el asesor (2026-12-16T13:39:06Z).",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-16T13:39:06Z",
-"lugar": "PRUEBA",
-"tipo": "documento",
-"clase_informacion": "decisión registrada",
-"corregido": false,
-"id": "inf:prueba:2026-12-14:documento",
-"texto": "Informe de visita Prueba 2026-12-14 (PDF aprobado). Ruta: OneDrive/Documentos/FitoPulso_NG/informes_agronomicos/2026-12-14_cliente/Prueba/Informe de Visita Prueba 14 de Diciembre 2026 Cliente.pdf",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-16T13:39:06Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": false,
-"id": "inf:prueba:2026-12-14:rec:aplicacion-cuello",
-"texto": "Aplicación fitosanitaria (cuello, todo el tomate) Mezcla por 100 L: Previcur Energy 840 SL 250 cc (solo concentración). Carencia: sin dato en el informe. Reingreso 2 h.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-16T13:39:06Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": true,
-"id": "inf:prueba:2026-12-14:rec:aplicacion-follaje-1",
-"texto": "Aplicación fitosanitaria (follaje semana 1) Mezcla por 100 L: Applaud 40 SC 100 cc, Proclaim Forte 25 g, Nutrafol Active 250 cc, Amino Plus 200 cc, Keep 50 cc, ác. cítrico 30 g. Carencia: 1 día en follaje, solo antecedente (sin cosecha). Reingreso 24 h.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-16T13:39:06Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": true,
-"id": "inf:prueba:2026-12-14:rec:aplicacion-follaje-2",
-"texto": "Aplicación fitosanitaria (follaje semana 2) Mezcla por 100 L: Sivanto Prime 100 cc, Success 48 15 cc, Multimineral 300 cc, Fitofos Zinc 200 cc, Keep 50 cc, ác. cítrico 30 g. Carencia: 1 día en follaje, solo antecedente (sin cosecha). Reingreso: ≥4 (confirmar Sivanto).",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-16T13:39:06Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": true,
-"id": "inf:prueba:2026-12-14:rec:aplicacion-follaje-3",
-"texto": "Aplicación fitosanitaria (follaje semana 3) Mezcla por 100 L: Coragen 15 cc, Tremen 100 cc, Amino Plus 300 cc, Keep 50 cc, ác. cítrico 30 g. Carencia: 1 día en follaje, solo antecedente (sin cosecha). Reingreso 4 h.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-16T13:39:06Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": true,
-"id": "inf:prueba:2026-12-14:rec:fertilizacion",
-"texto": "Nutrición (L1, L2, L3): {\"hasta_semana_2_500L_mezcla\": {\"NitCa_kg\": 31.1, \"NitMg_kg\": 22.2, \"NitK_kg\": 51.0, \"H3PO4_54_L\": 11.0}, \"desde_semana_3_580L_mezcla\": {\"NitCa_kg\": 39.9, \"NitMg_kg\": 36.9, \"NitK_kg\": 92.0, \"H3PO4_54_L\": 9.6}, \"estanques\": \"3.000 L\", \"litros_por_riego\": {\"L1\": [33.0, 38.2], \"L2\": [33.4, 38.7], \"L3\": [33.7, 39.1]}, \"caudalimetro_max_L_h\": 600}",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-16T13:39:06Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": false,
-"id": "inf:prueba:2026-12-14:rec:labor-amarrar",
-"texto": "Labor: amarrar todas las plantas",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-16T13:39:06Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": false,
-"id": "inf:prueba:2026-12-14:rec:labor-trampas",
-"texto": "Labor: trampas de feromona en todos los sectores",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-16T13:39:06Z",
-"lugar": "PRUEBA",
-"tipo": "recomendacion",
-"clase_informacion": "decisión registrada",
-"corregido": true,
-"id": "inf:prueba:2026-12-14:rec:riego",
-"texto": "Riego: 5 fertirriegos/semana de 12 min (4 agua, 4 fert, 4 agua) + 1 riego EcoSalt 20 min; día siguiente sin riego; variador 44,5; 1 bar; un sector a la vez",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T15:00:00Z",
-"lugar": "L1",
-"tipo": "analisis",
-"clase_informacion": "medición",
-"corregido": false,
-"id": "prueba:suelo:2026-12-14:L1",
-"texto": "Análisis de suelo L1, muestreo 14-12-2026: pH 7.8, CE 1.206 dS/m, NO3 87 ppm, K 53 ppm, Ca 57 ppm.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T15:00:00Z",
-"lugar": "L2",
-"tipo": "analisis",
-"clase_informacion": "medición",
-"corregido": false,
-"id": "prueba:suelo:2026-12-14:L2",
-"texto": "Análisis de suelo L2, muestreo 14-12-2026: pH 7.7, CE 1.273 dS/m, NO3 63 ppm, K 53 ppm, Ca 80 ppm.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T15:00:00Z",
-"lugar": "L3",
-"tipo": "analisis",
-"clase_informacion": "medición",
-"corregido": false,
-"id": "prueba:suelo:2026-12-14:L3",
-"texto": "Análisis de suelo L3, muestreo 14-12-2026: pH 7.5, CE 1.255 dS/m, NO3 64 ppm, K 42 ppm, Ca 100 ppm.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:37:40Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "observación directa",
-"corregido": false,
-"id": "cap:x:a:0",
-"texto": "",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:37:40Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "interpretación o propuesta sin validar",
-"corregido": false,
-"id": "cap:x:tr:0",
-"texto": "Corregir los metros de cinta, porque los que están son del año pasado, eso cambió este año.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:17:49Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "observación directa",
-"corregido": false,
-"id": "cap:x:a:1",
-"texto": "",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:17:49Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "interpretación o propuesta sin validar",
-"corregido": false,
-"id": "cap:x:tr:1",
-"texto": "Bueno de vacuno mezclado con restos de cultivos.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:17:34Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "observación directa",
-"corregido": false,
-"id": "cap:x:a:2",
-"texto": "",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:17:34Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "interpretación o propuesta sin validar",
-"corregido": false,
-"id": "cap:x:tr:2",
-"texto": "Se está poniendo guano de vacuno.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:14:38Z",
-"lugar": "L5",
-"tipo": "observacion",
-"clase_informacion": "observación directa",
-"corregido": false,
-"id": "cap:x:a:3",
-"texto": "",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:14:38Z",
-"lugar": "L5",
-"tipo": "observacion",
-"clase_informacion": "interpretación o propuesta sin validar",
-"corregido": false,
-"id": "cap:x:tr:3",
-"texto": "Foto sector Prueba 5, preparación de suelo.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:14:00Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "observación directa",
-"corregido": false,
-"id": "cap:x:f:1",
-"texto": "",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:13:25Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "observación directa",
-"corregido": false,
-"id": "cap:x:a:4",
-"texto": "",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:13:25Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "interpretación o propuesta sin validar",
-"corregido": false,
-"id": "cap:x:tr:4",
-"texto": "Todo lo que he anotado en esta conversación corresponde a Cliente, Prueba.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:08:52Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "observación directa",
-"corregido": false,
-"id": "cap:x:a:5",
-"texto": "",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:08:52Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "interpretación o propuesta sin validar",
-"corregido": false,
-"id": "cap:x:tr:5",
-"texto": "Una vez por semana se usara EcoSalt y al día siguiente del EcoSalt no regar, el riego con EcoSalt es de 20 minutos.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:08:38Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "observación directa",
-"corregido": false,
-"id": "cap:x:a:6",
-"texto": "",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:08:38Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "interpretación o propuesta sin validar",
-"corregido": false,
-"id": "cap:x:tr:6",
-"texto": "Riegos diarios de 10 minutos.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:06:17Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "observación directa",
-"corregido": false,
-"id": "cap:x:a:7",
-"texto": "",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:06:17Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "interpretación o propuesta sin validar",
-"corregido": false,
-"id": "cap:x:tr:7",
-"texto": "La foto muestra el trasplante y el nombre de la encargada del trasplante.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T14:06:00Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "observación directa",
-"corregido": false,
-"id": "cap:x:f:2",
-"texto": "",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T13:55:34Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "observación directa",
-"corregido": false,
-"id": "cap:x:a:8",
-"texto": "",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T13:55:34Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "interpretación o propuesta sin validar",
-"corregido": false,
-"id": "cap:x:tr:8",
-"texto": "Habilitar trampas de feromona en todos los sectores.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T13:50:52Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "observación directa",
-"corregido": false,
-"id": "cap:x:a:9",
-"texto": "",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T13:50:52Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "interpretación o propuesta sin validar",
-"corregido": false,
-"id": "cap:x:tr:9",
-"texto": "Amarrar todas las plantas.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T13:43:48Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "observación directa",
-"corregido": false,
-"id": "cap:x:a:10",
-"texto": "",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T13:43:48Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "interpretación o propuesta sin validar",
-"corregido": false,
-"id": "cap:x:tr:10",
-"texto": "Realizar una cuarta aplicación al cuello por posible problema de tizón en el cuello, mucha humedad en esa zona.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T13:43:11Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "observación directa",
-"corregido": false,
-"id": "cap:x:a:11",
-"texto": "",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-12-14T13:43:11Z",
-"lugar": "PRUEBA",
-"tipo": "observacion",
-"clase_informacion": "interpretación o propuesta sin validar",
-"corregido": false,
-"id": "cap:x:tr:11",
-"texto": "Se han hecho tres aplicaciones al cuello, Switch, Bellys, Mos Pilan y ahora es el Goldacin.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-09-14T15:00:00Z",
-"lugar": "L1",
-"tipo": "analisis",
-"clase_informacion": "medición",
-"corregido": false,
-"id": "prueba:suelo:2026-09-14:L1",
-"texto": "Análisis de suelo L1, muestreo 2026-09-14.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-09-14T15:00:00Z",
-"lugar": "L2",
-"tipo": "analisis",
-"clase_informacion": "medición",
-"corregido": false,
-"id": "prueba:suelo:2026-09-14:L2",
-"texto": "Análisis de suelo L2, muestreo 2026-09-14.",
-"archivos": 0,
-"origen": "paquete"
-},
-{
-"fecha": "2026-08-25T15:00:00Z",
-"lugar": "L1",
-"tipo": "analisis",
-"clase_informacion": "medición",
-"corregido": false,
-"id": "prueba:suelo:2026-08-25:L1",
-"texto": "Análisis de suelo L1, muestreo 2026-08-25.",
-"archivos": 0,
-"origen": "paquete"
-}
-],
-"app_ficha": {
-"lugar": {
-"id": "pd-prueba",
-"nivel": "predio",
-"nombre": "PRUEBA",
-"codigo": "PRUEBA"
-},
-"padre": null,
-"sectores": [],
-"registros": 58,
-"ficha": {
-"decisiones_vigentes": [
-{
-"tipo": "recomendacion",
-"fecha": "2026-12-23T18:00:19Z",
-"hecho": "inf:prueba:2026-12-23:corregida:rec:riego",
-"lugar": "pd-prueba",
-"nivel": "predio",
-"estado": "sin programar",
-"opcion": "Riego L1–L3 de lunes a sábado, 2 pulsos diarios de 7 min: pulso 1 a las 08:30 con fertilizante (1 agua, 4 fertilizante, 2 lavado; L1, L2, L3); pulso 2 solo agua",
-"heredada": false,
-"producto": null
-},
-{
-"tipo": "recomendacion",
-"fecha": "2026-12-23T18:00:19Z",
-"hecho": "inf:prueba:2026-12-23:corregida:rec:aplicacion-follaje-3",
-"lugar": "pd-prueba",
-"nivel": "predio",
-"estado": "sin programar",
-"opcion": "Aplicación fitosanitaria (follaje tercera) Mezcla por 100 L: Coragen 15 cc, Tremen 100 cc, Nutrafol Amino Plus 300 cc, VP Filter 200 cc, Keep 50 cc, ác. cítrico",
-"heredada": false,
-"producto": null
-},
-{
-"tipo": "recomendacion",
-"fecha": "2026-12-23T18:00:19Z",
-"hecho": "inf:prueba:2026-12-23:corregida:rec:fertilizacion",
-"lugar": "pd-prueba",
-"nivel": "predio",
-"estado": "sin programar",
-"opcion": "Fertirriego L1–L3 en el pulso 1, lunes a sábado, estanques de 580 L: A nitrato de calcio 39,9 kg; B nitrato de potasio 92 kg + nitrato de magnesio 36,9 kg + hie",
-"heredada": false,
-"producto": null
-},
-{
-"tipo": "recomendacion",
-"fecha": "2026-12-23T18:00:19Z",
-"hecho": "inf:prueba:2026-12-23:corregida:rec:quito-root",
-"lugar": "pd-prueba",
-"nivel": "predio",
-"estado": "sin programar",
-"opcion": "Quito Root 3 L/ha (L1 2,3 L; L2 2,4 L; L3 2,4 L), solo, en un riego sin fertilizante que reemplaza al primer pulso, con el suelo menos mojado.",
-"heredada": false,
-"producto": null
-},
-{
-"tipo": "recomendacion",
-"fecha": "2026-12-23T18:00:19Z",
-"hecho": "inf:prueba:2026-12-23:corregida:rec:aplicacion-follaje-1",
-"lugar": "pd-prueba",
-"nivel": "predio",
-"estado": "sin programar",
-"opcion": "Aplicación fitosanitaria (follaje primera) Mezcla por 100 L: Applaud 40 SC 100 cc, Proclaim Forte 25 g, Nutrafol Active 250 cc, Nutrafol Amino Plus 200 cc, VP F",
-"heredada": false,
-"producto": null
-},
-{
-"tipo": "recomendacion",
-"fecha": "2026-12-23T18:00:19Z",
-"hecho": "inf:prueba:2026-12-23:corregida:rec:aplicacion-follaje-2",
-"lugar": "pd-prueba",
-"nivel": "predio",
-"estado": "sin programar",
-"opcion": "Aplicación fitosanitaria (follaje segunda) Mezcla por 100 L: Sivanto Prime 100 cc, Success 48 15 cc, Nutrafol Manganeso Plus 200 cc, Fitofos Zinc 200 cc, VP Fil",
-"heredada": false,
-"producto": null
-},
-{
-"tipo": "recomendacion",
-"fecha": "2026-12-16T13:39:06Z",
-"hecho": "inf:prueba:2026-12-14:rec:labor-amarrar",
-"lugar": "pd-prueba",
-"nivel": "predio",
-"estado": "sin programar",
-"opcion": "Labor: amarrar todas las plantas",
-"heredada": false,
-"producto": null
-},
-{
-"tipo": "recomendacion",
-"fecha": "2026-12-16T13:39:06Z",
-"hecho": "inf:prueba:2026-12-14:rec:labor-trampas",
-"lugar": "pd-prueba",
-"nivel": "predio",
-"estado": "sin programar",
-"opcion": "Labor: trampas de feromona en todos los sectores",
-"heredada": false,
-"producto": null
-},
-{
-"tipo": "recomendacion",
-"fecha": "2026-12-16T13:39:06Z",
-"hecho": "inf:prueba:2026-12-14:rec:aplicacion-cuello",
-"lugar": "pd-prueba",
-"nivel": "predio",
-"estado": "sin programar",
-"opcion": "Aplicación fitosanitaria (cuello, todo el tomate) Mezcla por 100 L: Previcur Energy 840 SL 250 cc (solo concentración). Carencia: sin dato en el informe. Reingr",
-"heredada": false,
-"producto": null
-}
-],
-"ultimo_analisis": {},
-"ultimo_informe": {
-"hecho": "inf:prueba:2026-12-23:corregida:documento",
-"fecha": "2026-12-23T18:00:19Z"
-}
-}
-},
-"app_aplicaciones": [
-{
-"de": [
-{
-"en": "2026-12-16T13:39:06Z",
-"id": "inf:prueba:2026-12-14:rec:fertilizacion",
-"texto": "Nutrición (L1, L2, L3)",
-"vigente": false
-}
-],
-"en": "2026-12-23T11:46:58Z",
-"id": "inf:prueba:2026-12-14:ejec:fertilizacion:declarada-2026-12-23",
-"clase": "declarado, sin comprobar",
-"lugar": "PRUEBA",
-"texto": "De la recomendación del 14-12 se aplicó menos de la mitad del fertilizante (declarado por el director el 23-12).",
-"estado": "aplicado en parte",
-"periodo": "entre 2026-12-14 y 2026-12-23",
-"cantidad": "menos de la mitad de lo recomendado",
-"fecha_desconocida": true
-},
-{
-"de": [
-{
-"en": "2026-12-16T13:39:06Z",
-"id": "inf:prueba:2026-12-14:rec:aplicacion-cuello",
-"texto": "Aplicación fitosanitaria (cuello, todo el tomate) Previcur Energy",
-"vigente": true
-}
-],
-"en": "2026-12-23T11:46:58Z",
-"id": "inf:prueba:2026-12-14:nota:productos-no-aplicados-2026-12-23",
-"clase": "declarado, sin comprobar",
-"lugar": "PRUEBA",
-"texto": "De la recomendación del 14-12 no se aplicó ningún otro producto.",
-"estado": "no aplicado",
-"periodo": null,
-"cantidad": null,
-"fecha_desconocida": true
-}
-],
-"app_consultas": []
+ "app_linea": [
+  {
+   "fecha": "2026-12-23T18:00:19Z",
+   "lugar": "PRUEBA",
+   "tipo": "aprobacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": false,
+   "id": "inf:prueba:2026-12-23:corregida:aprobacion",
+   "texto": "Recomendación Prueba 2026-12-23 CORREGIDA aprobada por el asesor (2026-12-23T18:00:19Z). Envío al predio sin confirmar.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-23T18:00:19Z",
+   "lugar": "PRUEBA",
+   "tipo": "documento",
+   "clase_informacion": "decisión registrada",
+   "corregido": false,
+   "id": "inf:prueba:2026-12-23:corregida:documento",
+   "texto": "PRUEBA N.º 2 · Versión 2 (reemplaza a la versión 1). Recomendación Prueba 2026-12-23 CORREGIDA (riego en 2 pulsos diarios y VP Filter en foliares). Reemplaza al PDF anterior. Ruta: OneDrive/Documentos/FitoPulso_NG/informes_agronomicos/2026-12-23_cliente/Prueba/Recomendacion Prueba 23 de Diciembre 2026 Cliente - CORREGIDA.pdf",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-23T18:00:19Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": false,
+   "id": "inf:prueba:2026-12-23:corregida:rec:aplicacion-follaje-1",
+   "texto": "Aplicación fitosanitaria (follaje primera) Mezcla por 100 L: Applaud 40 SC 100 cc, Proclaim Forte 25 g, Nutrafol Active 250 cc, Nutrafol Amino Plus 200 cc, VP Filter 200 cc, Keep 50 cc, ác. cítrico 30 g. Si no hay VP Filter: Sunblock 200 cc/100 L, solo y en día aparte. Carencia: no indicada (sin cosecha). Reingreso: 24 h.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-23T18:00:19Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": false,
+   "id": "inf:prueba:2026-12-23:corregida:rec:aplicacion-follaje-2",
+   "texto": "Aplicación fitosanitaria (follaje segunda) Mezcla por 100 L: Sivanto Prime 100 cc, Success 48 15 cc, Nutrafol Manganeso Plus 200 cc, Fitofos Zinc 200 cc, VP Filter 200 cc, Keep 50 cc, ác. cítrico 30 g. Si no hay VP Filter: Sunblock 200 cc/100 L, solo y en día aparte. Carencia: no indicada (sin cosecha). Reingreso: 4 h como mínimo, confirmar Sivanto en envase.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-23T18:00:19Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": false,
+   "id": "inf:prueba:2026-12-23:corregida:rec:aplicacion-follaje-3",
+   "texto": "Aplicación fitosanitaria (follaje tercera) Mezcla por 100 L: Coragen 15 cc, Tremen 100 cc, Nutrafol Amino Plus 300 cc, VP Filter 200 cc, Keep 50 cc, ác. cítrico 30 g. Si no hay VP Filter: Sunblock 200 cc/100 L, solo y en día aparte. Carencia: no indicada (sin cosecha). Reingreso: 4 h.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-23T18:00:19Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": false,
+   "id": "inf:prueba:2026-12-23:corregida:rec:fertilizacion",
+   "texto": "Fertirriego L1–L3 en el pulso 1, lunes a sábado, estanques de 580 L: A nitrato de calcio 39,9 kg; B nitrato de potasio 92 kg + nitrato de magnesio 36,9 kg + hierro EDDHA 6 % 4,7 kg (4 semanas); C ácido fosfórico 54 % 9,6 L. Por riego: L1 31,9 L, L2 32,2 L, L3 32,6 L (caudalímetro 478/483/489 L/h). Medir CE del gotero el primer día, juntando los 2 pulsos en un mismo vaso.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-23T18:00:19Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": false,
+   "id": "inf:prueba:2026-12-23:corregida:rec:quito-root",
+   "texto": "Quito Root 3 L/ha (L1 2,3 L; L2 2,4 L; L3 2,4 L), solo, en un riego sin fertilizante que reemplaza al primer pulso, con el suelo menos mojado.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-23T18:00:19Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": false,
+   "id": "inf:prueba:2026-12-23:corregida:rec:riego",
+   "texto": "Riego L1–L3 de lunes a sábado, 2 pulsos diarios de 7 min: pulso 1 a las 08:30 con fertilizante (1 agua, 4 fertilizante, 2 lavado; L1, L2, L3); pulso 2 solo agua, 1 hora después de terminar L3. Variador 44,5; 1 bar. Saltar los 2 pulsos si el suelo está muy mojado; no juntar dosis. EcoSalt suspendido por ahora.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-23T12:01:09Z",
+   "lugar": "PRUEBA",
+   "tipo": "aprobacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": true,
+   "id": "inf:prueba:2026-12-23:aprobacion",
+   "texto": "Recomendación Prueba 2026-12-23 aprobada por el asesor (2026-12-23T12:01:09Z). Envío al predio sin confirmar.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-23T12:01:09Z",
+   "lugar": "PRUEBA",
+   "tipo": "documento",
+   "clase_informacion": "decisión registrada",
+   "corregido": true,
+   "id": "inf:prueba:2026-12-23:documento",
+   "texto": "Recomendación Prueba 2026-12-23 (PDF aprobado, plantas delgadas). Ruta: OneDrive/Documentos/FitoPulso_NG/informes_agronomicos/2026-12-23_cliente/Prueba/Recomendacion Prueba 23 de Diciembre 2026 Cliente.pdf",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-23T12:01:09Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": true,
+   "id": "inf:prueba:2026-12-23:rec:aplicacion-follaje-2",
+   "texto": "Aplicación fitosanitaria (follaje segunda) Mezcla por 100 L: Sivanto Prime 100 cc, Success 48 15 cc, Nutrafol Manganeso Plus 200 cc, Fitofos Zinc 200 cc, Keep 50 cc, ác. cítrico 30 g. Carencia: no indicada (sin cosecha). Reingreso: 4 h como mínimo, confirmar Sivanto en envase.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-23T12:01:09Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": true,
+   "id": "inf:prueba:2026-12-23:rec:fertilizacion",
+   "texto": "Fertirriego L1–L3 día por medio, estanques de 580 L: A nitrato de calcio 39,9 kg; B nitrato de potasio 92 kg + nitrato de magnesio 36,9 kg + hierro EDDHA 6 % 4,7 kg (4 semanas); C ácido fosfórico 54 % 9,6 L. Por riego: L1 54,6 L, L2 55,2 L, L3 55,9 L (caudalímetro 546/552/559 L/h). Medir CE del gotero en el primer riego.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-23T12:01:09Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": true,
+   "id": "inf:prueba:2026-12-23:rec:quito-root",
+   "texto": "Quito Root 3 L/ha (L1 2,3 L; L2 2,4 L; L3 2,4 L), solo, en un riego sin fertilizante, con el suelo menos mojado.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-23T12:01:09Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": true,
+   "id": "inf:prueba:2026-12-23:rec:riego",
+   "texto": "Riego L1–L3: día por medio, 14 min (4 agua, 6 fertilizante, 4 lavado); variador 44,5; 1 bar. Saltar si el suelo está muy mojado; no juntar dosis. EcoSalt suspendido por ahora.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-23T11:46:58Z",
+   "lugar": "PRUEBA",
+   "tipo": "ejecucion",
+   "clase_informacion": "declarado, sin comprobar",
+   "corregido": false,
+   "id": "inf:prueba:2026-12-14:ejec:fertilizacion:declarada-2026-12-23",
+   "texto": "De la recomendación del 14-12 se aplicó menos de la mitad del fertilizante (declarado por el director el 23-12).",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-23T11:46:58Z",
+   "lugar": "PRUEBA",
+   "tipo": "nota",
+   "clase_informacion": "declarado, sin comprobar",
+   "corregido": false,
+   "id": "inf:prueba:2026-12-14:nota:productos-no-aplicados-2026-12-23",
+   "texto": "De la recomendación del 14-12 no se aplicó ningún otro producto (Previcur al cuello y follaje semanas 1–3), declarado por el director el 23-12.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-16T13:39:06Z",
+   "lugar": "PRUEBA",
+   "tipo": "aprobacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": false,
+   "id": "inf:prueba:2026-12-14:aprobacion",
+   "texto": "Informe de visita Prueba 2026-12-14 aprobado por el asesor (2026-12-16T13:39:06Z).",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-16T13:39:06Z",
+   "lugar": "PRUEBA",
+   "tipo": "documento",
+   "clase_informacion": "decisión registrada",
+   "corregido": false,
+   "id": "inf:prueba:2026-12-14:documento",
+   "texto": "Informe de visita Prueba 2026-12-14 (PDF aprobado). Ruta: OneDrive/Documentos/FitoPulso_NG/informes_agronomicos/2026-12-14_cliente/Prueba/Informe de Visita Prueba 14 de Diciembre 2026 Cliente.pdf",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-16T13:39:06Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": false,
+   "id": "inf:prueba:2026-12-14:rec:aplicacion-cuello",
+   "texto": "Aplicación fitosanitaria (cuello, todo el tomate) Mezcla por 100 L: Previcur Energy 840 SL 250 cc (solo concentración). Carencia: sin dato en el informe. Reingreso 2 h.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-16T13:39:06Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": true,
+   "id": "inf:prueba:2026-12-14:rec:aplicacion-follaje-1",
+   "texto": "Aplicación fitosanitaria (follaje semana 1) Mezcla por 100 L: Applaud 40 SC 100 cc, Proclaim Forte 25 g, Nutrafol Active 250 cc, Amino Plus 200 cc, Keep 50 cc, ác. cítrico 30 g. Carencia: 1 día en follaje, solo antecedente (sin cosecha). Reingreso 24 h.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-16T13:39:06Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": true,
+   "id": "inf:prueba:2026-12-14:rec:aplicacion-follaje-2",
+   "texto": "Aplicación fitosanitaria (follaje semana 2) Mezcla por 100 L: Sivanto Prime 100 cc, Success 48 15 cc, Multimineral 300 cc, Fitofos Zinc 200 cc, Keep 50 cc, ác. cítrico 30 g. Carencia: 1 día en follaje, solo antecedente (sin cosecha). Reingreso: ≥4 (confirmar Sivanto).",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-16T13:39:06Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": true,
+   "id": "inf:prueba:2026-12-14:rec:aplicacion-follaje-3",
+   "texto": "Aplicación fitosanitaria (follaje semana 3) Mezcla por 100 L: Coragen 15 cc, Tremen 100 cc, Amino Plus 300 cc, Keep 50 cc, ác. cítrico 30 g. Carencia: 1 día en follaje, solo antecedente (sin cosecha). Reingreso 4 h.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-16T13:39:06Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": true,
+   "id": "inf:prueba:2026-12-14:rec:fertilizacion",
+   "texto": "Nutrición (L1, L2, L3): {\"hasta_semana_2_500L_mezcla\": {\"NitCa_kg\": 31.1, \"NitMg_kg\": 22.2, \"NitK_kg\": 51.0, \"H3PO4_54_L\": 11.0}, \"desde_semana_3_580L_mezcla\": {\"NitCa_kg\": 39.9, \"NitMg_kg\": 36.9, \"NitK_kg\": 92.0, \"H3PO4_54_L\": 9.6}, \"estanques\": \"3.000 L\", \"litros_por_riego\": {\"L1\": [33.0, 38.2], \"L2\": [33.4, 38.7], \"L3\": [33.7, 39.1]}, \"caudalimetro_max_L_h\": 600}",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-16T13:39:06Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": false,
+   "id": "inf:prueba:2026-12-14:rec:labor-amarrar",
+   "texto": "Labor: amarrar todas las plantas",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-16T13:39:06Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": false,
+   "id": "inf:prueba:2026-12-14:rec:labor-trampas",
+   "texto": "Labor: trampas de feromona en todos los sectores",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-16T13:39:06Z",
+   "lugar": "PRUEBA",
+   "tipo": "recomendacion",
+   "clase_informacion": "decisión registrada",
+   "corregido": true,
+   "id": "inf:prueba:2026-12-14:rec:riego",
+   "texto": "Riego: 5 fertirriegos/semana de 12 min (4 agua, 4 fert, 4 agua) + 1 riego EcoSalt 20 min; día siguiente sin riego; variador 44,5; 1 bar; un sector a la vez",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T15:00:00Z",
+   "lugar": "L1",
+   "tipo": "analisis",
+   "clase_informacion": "medición",
+   "corregido": false,
+   "id": "prueba:suelo:2026-12-14:L1",
+   "texto": "Análisis de suelo L1, muestreo 14-12-2026: pH 7.8, CE 1.206 dS/m, NO3 87 ppm, K 53 ppm, Ca 57 ppm.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T15:00:00Z",
+   "lugar": "L2",
+   "tipo": "analisis",
+   "clase_informacion": "medición",
+   "corregido": false,
+   "id": "prueba:suelo:2026-12-14:L2",
+   "texto": "Análisis de suelo L2, muestreo 14-12-2026: pH 7.7, CE 1.273 dS/m, NO3 63 ppm, K 53 ppm, Ca 80 ppm.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T15:00:00Z",
+   "lugar": "L3",
+   "tipo": "analisis",
+   "clase_informacion": "medición",
+   "corregido": false,
+   "id": "prueba:suelo:2026-12-14:L3",
+   "texto": "Análisis de suelo L3, muestreo 14-12-2026: pH 7.5, CE 1.255 dS/m, NO3 64 ppm, K 42 ppm, Ca 100 ppm.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:37:40Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "observación directa",
+   "corregido": false,
+   "id": "cap:x:a:0",
+   "texto": "",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:37:40Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "interpretación o propuesta sin validar",
+   "corregido": false,
+   "id": "cap:x:tr:0",
+   "texto": "Corregir los metros de cinta, porque los que están son del año pasado, eso cambió este año.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:17:49Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "observación directa",
+   "corregido": false,
+   "id": "cap:x:a:1",
+   "texto": "",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:17:49Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "interpretación o propuesta sin validar",
+   "corregido": false,
+   "id": "cap:x:tr:1",
+   "texto": "Bueno de vacuno mezclado con restos de cultivos.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:17:34Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "observación directa",
+   "corregido": false,
+   "id": "cap:x:a:2",
+   "texto": "",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:17:34Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "interpretación o propuesta sin validar",
+   "corregido": false,
+   "id": "cap:x:tr:2",
+   "texto": "Se está poniendo guano de vacuno.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:14:38Z",
+   "lugar": "L5",
+   "tipo": "observacion",
+   "clase_informacion": "observación directa",
+   "corregido": false,
+   "id": "cap:x:a:3",
+   "texto": "",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:14:38Z",
+   "lugar": "L5",
+   "tipo": "observacion",
+   "clase_informacion": "interpretación o propuesta sin validar",
+   "corregido": false,
+   "id": "cap:x:tr:3",
+   "texto": "Foto sector Prueba 5, preparación de suelo.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:14:00Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "observación directa",
+   "corregido": false,
+   "id": "cap:x:f:1",
+   "texto": "",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:13:25Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "observación directa",
+   "corregido": false,
+   "id": "cap:x:a:4",
+   "texto": "",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:13:25Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "interpretación o propuesta sin validar",
+   "corregido": false,
+   "id": "cap:x:tr:4",
+   "texto": "Todo lo que he anotado en esta conversación corresponde a Cliente, Prueba.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:08:52Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "observación directa",
+   "corregido": false,
+   "id": "cap:x:a:5",
+   "texto": "",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:08:52Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "interpretación o propuesta sin validar",
+   "corregido": false,
+   "id": "cap:x:tr:5",
+   "texto": "Una vez por semana se usara EcoSalt y al día siguiente del EcoSalt no regar, el riego con EcoSalt es de 20 minutos.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:08:38Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "observación directa",
+   "corregido": false,
+   "id": "cap:x:a:6",
+   "texto": "",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:08:38Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "interpretación o propuesta sin validar",
+   "corregido": false,
+   "id": "cap:x:tr:6",
+   "texto": "Riegos diarios de 10 minutos.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:06:17Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "observación directa",
+   "corregido": false,
+   "id": "cap:x:a:7",
+   "texto": "",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:06:17Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "interpretación o propuesta sin validar",
+   "corregido": false,
+   "id": "cap:x:tr:7",
+   "texto": "La foto muestra el trasplante y el nombre de la encargada del trasplante.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T14:06:00Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "observación directa",
+   "corregido": false,
+   "id": "cap:x:f:2",
+   "texto": "",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T13:55:34Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "observación directa",
+   "corregido": false,
+   "id": "cap:x:a:8",
+   "texto": "",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T13:55:34Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "interpretación o propuesta sin validar",
+   "corregido": false,
+   "id": "cap:x:tr:8",
+   "texto": "Habilitar trampas de feromona en todos los sectores.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T13:50:52Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "observación directa",
+   "corregido": false,
+   "id": "cap:x:a:9",
+   "texto": "",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T13:50:52Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "interpretación o propuesta sin validar",
+   "corregido": false,
+   "id": "cap:x:tr:9",
+   "texto": "Amarrar todas las plantas.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T13:43:48Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "observación directa",
+   "corregido": false,
+   "id": "cap:x:a:10",
+   "texto": "",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T13:43:48Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "interpretación o propuesta sin validar",
+   "corregido": false,
+   "id": "cap:x:tr:10",
+   "texto": "Realizar una cuarta aplicación al cuello por posible problema de tizón en el cuello, mucha humedad en esa zona.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T13:43:11Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "observación directa",
+   "corregido": false,
+   "id": "cap:x:a:11",
+   "texto": "",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-12-14T13:43:11Z",
+   "lugar": "PRUEBA",
+   "tipo": "observacion",
+   "clase_informacion": "interpretación o propuesta sin validar",
+   "corregido": false,
+   "id": "cap:x:tr:11",
+   "texto": "Se han hecho tres aplicaciones al cuello, Switch, Bellys, Mos Pilan y ahora es el Goldacin.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-09-14T15:00:00Z",
+   "lugar": "L1",
+   "tipo": "analisis",
+   "clase_informacion": "medición",
+   "corregido": false,
+   "id": "prueba:suelo:2026-09-14:L1",
+   "texto": "Análisis de suelo L1, muestreo 2026-09-14.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-09-14T15:00:00Z",
+   "lugar": "L2",
+   "tipo": "analisis",
+   "clase_informacion": "medición",
+   "corregido": false,
+   "id": "prueba:suelo:2026-09-14:L2",
+   "texto": "Análisis de suelo L2, muestreo 2026-09-14.",
+   "archivos": 0,
+   "origen": "paquete"
+  },
+  {
+   "fecha": "2026-08-25T15:00:00Z",
+   "lugar": "L1",
+   "tipo": "analisis",
+   "clase_informacion": "medición",
+   "corregido": false,
+   "id": "prueba:suelo:2026-08-25:L1",
+   "texto": "Análisis de suelo L1, muestreo 2026-08-25.",
+   "archivos": 0,
+   "origen": "paquete"
+  }
+ ],
+ "app_ficha": {
+  "lugar": {
+   "id": "pd-prueba",
+   "nivel": "predio",
+   "nombre": "PRUEBA",
+   "codigo": "PRUEBA"
+  },
+  "padre": null,
+  "sectores": [],
+  "registros": 58,
+  "ficha": {
+   "decisiones_vigentes": [
+    {
+     "tipo": "recomendacion",
+     "fecha": "2026-12-23T18:00:19Z",
+     "hecho": "inf:prueba:2026-12-23:corregida:rec:riego",
+     "lugar": "pd-prueba",
+     "nivel": "predio",
+     "estado": "sin programar",
+     "opcion": "Riego L1–L3 de lunes a sábado, 2 pulsos diarios de 7 min: pulso 1 a las 08:30 con fertilizante (1 agua, 4 fertilizante, 2 lavado; L1, L2, L3); pulso 2 solo agua",
+     "heredada": false,
+     "producto": null
+    },
+    {
+     "tipo": "recomendacion",
+     "fecha": "2026-12-23T18:00:19Z",
+     "hecho": "inf:prueba:2026-12-23:corregida:rec:aplicacion-follaje-3",
+     "lugar": "pd-prueba",
+     "nivel": "predio",
+     "estado": "sin programar",
+     "opcion": "Aplicación fitosanitaria (follaje tercera) Mezcla por 100 L: Coragen 15 cc, Tremen 100 cc, Nutrafol Amino Plus 300 cc, VP Filter 200 cc, Keep 50 cc, ác. cítrico",
+     "heredada": false,
+     "producto": null
+    },
+    {
+     "tipo": "recomendacion",
+     "fecha": "2026-12-23T18:00:19Z",
+     "hecho": "inf:prueba:2026-12-23:corregida:rec:fertilizacion",
+     "lugar": "pd-prueba",
+     "nivel": "predio",
+     "estado": "sin programar",
+     "opcion": "Fertirriego L1–L3 en el pulso 1, lunes a sábado, estanques de 580 L: A nitrato de calcio 39,9 kg; B nitrato de potasio 92 kg + nitrato de magnesio 36,9 kg + hie",
+     "heredada": false,
+     "producto": null
+    },
+    {
+     "tipo": "recomendacion",
+     "fecha": "2026-12-23T18:00:19Z",
+     "hecho": "inf:prueba:2026-12-23:corregida:rec:quito-root",
+     "lugar": "pd-prueba",
+     "nivel": "predio",
+     "estado": "sin programar",
+     "opcion": "Quito Root 3 L/ha (L1 2,3 L; L2 2,4 L; L3 2,4 L), solo, en un riego sin fertilizante que reemplaza al primer pulso, con el suelo menos mojado.",
+     "heredada": false,
+     "producto": null
+    },
+    {
+     "tipo": "recomendacion",
+     "fecha": "2026-12-23T18:00:19Z",
+     "hecho": "inf:prueba:2026-12-23:corregida:rec:aplicacion-follaje-1",
+     "lugar": "pd-prueba",
+     "nivel": "predio",
+     "estado": "sin programar",
+     "opcion": "Aplicación fitosanitaria (follaje primera) Mezcla por 100 L: Applaud 40 SC 100 cc, Proclaim Forte 25 g, Nutrafol Active 250 cc, Nutrafol Amino Plus 200 cc, VP F",
+     "heredada": false,
+     "producto": null
+    },
+    {
+     "tipo": "recomendacion",
+     "fecha": "2026-12-23T18:00:19Z",
+     "hecho": "inf:prueba:2026-12-23:corregida:rec:aplicacion-follaje-2",
+     "lugar": "pd-prueba",
+     "nivel": "predio",
+     "estado": "sin programar",
+     "opcion": "Aplicación fitosanitaria (follaje segunda) Mezcla por 100 L: Sivanto Prime 100 cc, Success 48 15 cc, Nutrafol Manganeso Plus 200 cc, Fitofos Zinc 200 cc, VP Fil",
+     "heredada": false,
+     "producto": null
+    },
+    {
+     "tipo": "recomendacion",
+     "fecha": "2026-12-16T13:39:06Z",
+     "hecho": "inf:prueba:2026-12-14:rec:labor-amarrar",
+     "lugar": "pd-prueba",
+     "nivel": "predio",
+     "estado": "sin programar",
+     "opcion": "Labor: amarrar todas las plantas",
+     "heredada": false,
+     "producto": null
+    },
+    {
+     "tipo": "recomendacion",
+     "fecha": "2026-12-16T13:39:06Z",
+     "hecho": "inf:prueba:2026-12-14:rec:labor-trampas",
+     "lugar": "pd-prueba",
+     "nivel": "predio",
+     "estado": "sin programar",
+     "opcion": "Labor: trampas de feromona en todos los sectores",
+     "heredada": false,
+     "producto": null
+    },
+    {
+     "tipo": "recomendacion",
+     "fecha": "2026-12-16T13:39:06Z",
+     "hecho": "inf:prueba:2026-12-14:rec:aplicacion-cuello",
+     "lugar": "pd-prueba",
+     "nivel": "predio",
+     "estado": "sin programar",
+     "opcion": "Aplicación fitosanitaria (cuello, todo el tomate) Mezcla por 100 L: Previcur Energy 840 SL 250 cc (solo concentración). Carencia: sin dato en el informe. Reingr",
+     "heredada": false,
+     "producto": null
+    }
+   ],
+   "ultimo_analisis": {},
+   "ultimo_informe": {
+    "hecho": "inf:prueba:2026-12-23:corregida:documento",
+    "fecha": "2026-12-23T18:00:19Z"
+   }
+  }
+ },
+ "app_aplicaciones": [
+  {
+   "de": [
+    {
+     "en": "2026-12-16T13:39:06Z",
+     "id": "inf:prueba:2026-12-14:rec:fertilizacion",
+     "texto": "Nutrición (L1, L2, L3)",
+     "vigente": false
+    }
+   ],
+   "en": "2026-12-23T11:46:58Z",
+   "id": "inf:prueba:2026-12-14:ejec:fertilizacion:declarada-2026-12-23",
+   "clase": "declarado, sin comprobar",
+   "lugar": "PRUEBA",
+   "texto": "De la recomendación del 14-12 se aplicó menos de la mitad del fertilizante (declarado por el director el 23-12).",
+   "estado": "aplicado en parte",
+   "periodo": "entre 2026-12-14 y 2026-12-23",
+   "cantidad": "menos de la mitad de lo recomendado",
+   "fecha_desconocida": true
+  },
+  {
+   "de": [
+    {
+     "en": "2026-12-16T13:39:06Z",
+     "id": "inf:prueba:2026-12-14:rec:aplicacion-cuello",
+     "texto": "Aplicación fitosanitaria (cuello, todo el tomate) Previcur Energy",
+     "vigente": true
+    }
+   ],
+   "en": "2026-12-23T11:46:58Z",
+   "id": "inf:prueba:2026-12-14:nota:productos-no-aplicados-2026-12-23",
+   "clase": "declarado, sin comprobar",
+   "lugar": "PRUEBA",
+   "texto": "De la recomendación del 14-12 no se aplicó ningún otro producto.",
+   "estado": "no aplicado",
+   "periodo": null,
+   "cantidad": null,
+   "fecha_desconocida": true
+  }
+ ],
+ "app_consultas": [],
+ "app_analisis": {
+  "predio": "pd-lluta",
+  "formato": "fitopulso_ng_extracto_analisis_v1",
+  "lugares": [
+   {
+    "id": "o-prueba",
+    "nivel": "org",
+    "padre": null,
+    "codigo": "ORG",
+    "nombre": "Org prueba",
+    "org_id": "o-prueba",
+    "superficie_ha": null
+   },
+   {
+    "id": "pd-lluta",
+    "nivel": "predio",
+    "padre": "o-prueba",
+    "codigo": "PRUEBA",
+    "nombre": "PRUEBA",
+    "org_id": "o-prueba",
+    "superficie_ha": null
+   },
+   {
+    "id": "s-L1",
+    "nivel": "sector",
+    "padre": "pd-lluta",
+    "codigo": "L1",
+    "nombre": "L1",
+    "org_id": "o-prueba",
+    "superficie_ha": null
+   },
+   {
+    "id": "s-L2",
+    "nivel": "sector",
+    "padre": "pd-lluta",
+    "codigo": "L2",
+    "nombre": "L2",
+    "org_id": "o-prueba",
+    "superficie_ha": null
+   },
+   {
+    "id": "s-L3",
+    "nivel": "sector",
+    "padre": "pd-lluta",
+    "codigo": "L3",
+    "nombre": "L3",
+    "org_id": "o-prueba",
+    "superficie_ha": null
+   },
+   {
+    "id": "s-L4",
+    "nivel": "sector",
+    "padre": "pd-lluta",
+    "codigo": "L4",
+    "nombre": "L4",
+    "org_id": "o-prueba",
+    "superficie_ha": null
+   },
+   {
+    "id": "s-L5",
+    "nivel": "sector",
+    "padre": "pd-lluta",
+    "codigo": "L5",
+    "nombre": "L5",
+    "org_id": "o-prueba",
+    "superficie_ha": null
+   }
+  ],
+  "resumen": {
+   "dudosos": 0,
+   "analisis": 8,
+   "por_clase": {
+    "suelo": 8
+   },
+   "corregidos": 0,
+   "anio_deducido": 0
+  },
+  "analisis": [
+   {
+    "id": "a1",
+    "autor": "asesor",
+    "datos": {
+     "clase": "suelo",
+     "parametros": {
+      "CE": {
+       "valor": 1.4,
+       "unidad": "dS/m"
+      },
+      "pH": {
+       "valor": 7.5,
+       "unidad": ""
+      },
+      "NO3": {
+       "valor": 60,
+       "unidad": "ppm"
+      }
+     },
+     "muestreado_en": "2026-08-10"
+    },
+    "fecha": "2026-08-10",
+    "texto": "suelo",
+    "dudoso": null,
+    "huella": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "org_id": "o-prueba",
+    "origen": "instrumento",
+    "corrige": null,
+    "hecho_en": "2026-08-10T12:00:00+00:00",
+    "lugar_id": "s-L1",
+    "evidencias": [],
+    "anio_confirmado": true
+   },
+   {
+    "id": "a2",
+    "autor": "asesor",
+    "datos": {
+     "clase": "suelo",
+     "parametros": {
+      "CE": {
+       "valor": 1.1,
+       "unidad": "dS/m"
+      },
+      "pH": {
+       "valor": 7.3,
+       "unidad": ""
+      },
+      "NO3": {
+       "valor": 90,
+       "unidad": "ppm"
+      }
+     },
+     "muestreado_en": "2026-10-05"
+    },
+    "fecha": "2026-10-05",
+    "texto": "suelo",
+    "dudoso": null,
+    "huella": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+    "org_id": "o-prueba",
+    "origen": "instrumento",
+    "corrige": null,
+    "hecho_en": "2026-10-05T12:00:00+00:00",
+    "lugar_id": "s-L1",
+    "evidencias": [],
+    "anio_confirmado": true
+   },
+   {
+    "id": "a3",
+    "autor": "asesor",
+    "datos": {
+     "clase": "suelo",
+     "parametros": {
+      "CE": {
+       "valor": 0.8,
+       "unidad": "dS/m"
+      },
+      "pH": {
+       "valor": 7.2,
+       "unidad": ""
+      },
+      "NO3": {
+       "valor": 110,
+       "unidad": "ppm"
+      }
+     },
+     "muestreado_en": "2026-12-01"
+    },
+    "fecha": "2026-12-01",
+    "texto": "suelo",
+    "dudoso": null,
+    "huella": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+    "org_id": "o-prueba",
+    "origen": "instrumento",
+    "corrige": null,
+    "hecho_en": "2026-12-01T12:00:00+00:00",
+    "lugar_id": "s-L1",
+    "evidencias": [],
+    "anio_confirmado": true
+   },
+   {
+    "id": "b1",
+    "autor": "asesor",
+    "datos": {
+     "clase": "suelo",
+     "parametros": {
+      "CE": {
+       "valor": 2.1,
+       "unidad": "dS/m"
+      },
+      "pH": {
+       "valor": 7.8,
+       "unidad": ""
+      },
+      "NO3": {
+       "valor": 40,
+       "unidad": "ppm"
+      }
+     },
+     "muestreado_en": "2026-08-12"
+    },
+    "fecha": "2026-08-12",
+    "texto": "suelo",
+    "dudoso": null,
+    "huella": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "org_id": "o-prueba",
+    "origen": "instrumento",
+    "corrige": null,
+    "hecho_en": "2026-08-12T12:00:00+00:00",
+    "lugar_id": "s-L2",
+    "evidencias": [],
+    "anio_confirmado": true
+   },
+   {
+    "id": "b2",
+    "autor": "asesor",
+    "datos": {
+     "clase": "suelo",
+     "parametros": {
+      "CE": {
+       "valor": 1.7,
+       "unidad": "dS/m"
+      },
+      "pH": {
+       "valor": 7.6,
+       "unidad": ""
+      },
+      "NO3": {
+       "valor": 55,
+       "unidad": "ppm"
+      }
+     },
+     "muestreado_en": "2026-10-07"
+    },
+    "fecha": "2026-10-07",
+    "texto": "suelo",
+    "dudoso": null,
+    "huella": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+    "org_id": "o-prueba",
+    "origen": "instrumento",
+    "corrige": null,
+    "hecho_en": "2026-10-07T12:00:00+00:00",
+    "lugar_id": "s-L2",
+    "evidencias": [],
+    "anio_confirmado": true
+   },
+   {
+    "id": "b3",
+    "autor": "asesor",
+    "datos": {
+     "clase": "suelo",
+     "parametros": {
+      "CE": {
+       "valor": 1.3,
+       "unidad": "dS/m"
+      },
+      "pH": {
+       "valor": 7.4,
+       "unidad": ""
+      },
+      "NO3": {
+       "valor": 85,
+       "unidad": "ppm"
+      }
+     },
+     "muestreado_en": "2026-12-02"
+    },
+    "fecha": "2026-12-02",
+    "texto": "suelo",
+    "dudoso": null,
+    "huella": "b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3",
+    "org_id": "o-prueba",
+    "origen": "instrumento",
+    "corrige": null,
+    "hecho_en": "2026-12-02T12:00:00+00:00",
+    "lugar_id": "s-L2",
+    "evidencias": [],
+    "anio_confirmado": true
+   },
+   {
+    "id": "c1",
+    "autor": "asesor",
+    "datos": {
+     "clase": "suelo",
+     "parametros": {
+      "CE": {
+       "valor": 0.9,
+       "unidad": "dS/m"
+      },
+      "pH": {
+       "valor": 7.0,
+       "unidad": ""
+      },
+      "NO3": {
+       "valor": 120,
+       "unidad": "ppm"
+      }
+     },
+     "muestreado_en": "2026-09-01"
+    },
+    "fecha": "2026-09-01",
+    "texto": "suelo",
+    "dudoso": null,
+    "huella": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+    "org_id": "o-prueba",
+    "origen": "instrumento",
+    "corrige": null,
+    "hecho_en": "2026-09-01T12:00:00+00:00",
+    "lugar_id": "s-L4",
+    "evidencias": [],
+    "anio_confirmado": true
+   },
+   {
+    "id": "c2",
+    "autor": "asesor",
+    "datos": {
+     "clase": "suelo",
+     "parametros": {
+      "CE": {
+       "valor": 0.7,
+       "unidad": "dS/m"
+      },
+      "pH": {
+       "valor": 6.9,
+       "unidad": ""
+      },
+      "NO3": {
+       "valor": 140,
+       "unidad": "ppm"
+      }
+     },
+     "muestreado_en": "2026-11-20"
+    },
+    "fecha": "2026-11-20",
+    "texto": "suelo",
+    "dudoso": null,
+    "huella": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+    "org_id": "o-prueba",
+    "origen": "instrumento",
+    "corrige": null,
+    "hecho_en": "2026-11-20T12:00:00+00:00",
+    "lugar_id": "s-L4",
+    "evidencias": [],
+    "anio_confirmado": true
+   }
+  ],
+  "extraido_en": "2026-12-23T23:20:44.480595+00:00"
+ }
 }

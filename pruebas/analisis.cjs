@@ -19,7 +19,7 @@ const cab = (p) => p.$$eval(".tabla-an thead th", (t) => t.map((c) => c.childNod
   const b = await chromium.launch(); const A = await equipo(b); const p = A.p;
   await entrar(p, "ana"); await p.click('#ceTabs [data-t="ficha"]'); await esperar(p, "Pendientes", "#ceFicha");
   const pan = await p.$$eval("#cePaneles [data-panel]", (x) => x.map((b) => b.textContent));
-  ok(pan.join("|") === "Pendientes|Visitas|Análisis|Documentos", "1 la ficha trae sus cuatro botones: Pendientes, Visitas, Análisis y Documentos");
+  ok(pan.join("|") === "Pendientes|Visitas|Análisis|Informes", "1 la ficha trae sus cuatro botones: Pendientes, Visitas, Análisis e Informes");
   ok(/Consultas sin responder/.test(await p.textContent("#cePanel")), "2 abre en Pendientes");
   // Análisis de todo el predio
   const t0 = Date.now(); await p.click('#cePaneles [data-panel="analisis"]'); await esperar(p, "análisis, del más reciente"); const ms = Date.now() - t0;
@@ -36,7 +36,7 @@ const cab = (p) => p.$$eval(".tabla-an thead th", (t) => t.map((c) => c.childNod
   const tituloCorr = await p.$eval('.tabla-an tbody tr:first-child abbr[title^="corregido"]', (x) => x.title).catch(() => "");
   ok(/^24-nov-2026/.test(F[0][0]) && F[0][2].startsWith("7,1") && tituloCorr === "corregido; antes 71", "7 corrección confirmada: muestra el valor vigente con ✎ y el original al pasar el dedo");
   ok(/^15-abr-2026\?/.test(F[1][0]) && /1 con año deducido/.test(await p.textContent("#cePanel")), "8 año deducido marcado con «?» y contado");
-  ok(/Elija un sector/.test(await p.textContent("#cePanel")), "9 con todo el predio, la evolución pide elegir un sector");
+  ok((await p.$$("#anSectores [data-s]")).length >= 1 && (await p.$$('#anSectores [aria-pressed="true"]')).length === 1 && (await p.$$(".graf-an")).length === 1, "9 con todo el predio, la evolución muestra un sector y deja agregar otros");
   await p.click('#anClases [data-c="agua"]'); await esperar(p, "1 análisis");
   F = await filas(p); if (process.env.VER) console.log(F, await cab(p)); ok(F.length === 1 && F[0][1] === "Predio" && (await cab(p)).join() === "Fecha,Sector,CE,Cl", "10 análisis de todo el predio (agua) aparece como «Predio»");
   // Sector S1: el panel sigue en Análisis y se filtra sin volver a consultar
@@ -47,7 +47,10 @@ const cab = (p) => p.$$eval(".tabla-an thead th", (t) => t.map((c) => c.childNod
   ok(await p.$$eval(".graf-an circle", (c) => c.length) === 3 && await p.$$eval(".graf-an .pt-ded", (c) => c.length) === 1 && /pH/.test(await p.$eval(".graf-an", (s) => s.getAttribute("aria-label"))), "12 evolución de pH en S1: 3 puntos, el de año deducido hueco");
   await p.click('#anParams [data-p="no3"]'); await sleep(100);
   if (process.env.FOTO) { await p.setViewportSize({ width: 400, height: 1100 }); await (await p.$("#ce-ficha")).screenshot({ path: process.env.FOTO }); }
-  ok(/NO3/.test(await p.$eval(".graf-an", (s) => s.getAttribute("aria-label"))) && /NO3 \(ppm\) · 3 análisis/.test(await p.textContent("#cePanel")), "13 cambiar de parámetro redibuja la evolución (NO3 en ppm)");
+  const etiquetas = await p.$$eval(".graf-an", (x) => x.map((s) => s.getAttribute("aria-label")).join(" | "));
+  ok((await p.$$(".graf-an")).length === 2 && /pH/.test(etiquetas) && /NO3/.test(etiquetas) && /NO3 \(ppm\) · 3 análisis/.test(await p.textContent("#cePanel")), "13 se pueden marcar varios parámetros: un gráfico por parámetro, uno debajo del otro (" + etiquetas + ")");
+  // varios sectores a la vez: se prueba en ficha-botones.cjs (estos datos tienen suelo solo en S1)
+  await p.click('#anParams [data-p="no3"]'); await sleep(100); ok((await p.$$(".graf-an")).length === 1, "13c tocar de nuevo un parámetro lo quita del gráfico");
   // S2: valor dudoso
   await p.click('#ceLugares [data-l="s2"]'); await esperar(p, "Savia");
   const dud = await p.$eval(".tabla-an td.dud", (c) => c.textContent).catch(() => "");

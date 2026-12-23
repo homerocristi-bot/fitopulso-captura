@@ -4,7 +4,7 @@
    llevan su usuario en la clave, se borran al salir, y en este teléfono no puede entrar otra persona sin borrar sus datos.
    El predio y el sector son los mismos elegidos arriba para la captura (una sola elección). */
 (function () {
-  const VERSION = "central 2026.12.23-u13";
+  const VERSION = "central 2026.12.23-u14";
   const API = FPSesion.API_BASE, CLAVE = FPSesion.CLAVE_PUBLICA; // clave publicable del proyecto (no secreta)
   const $ = (id) => document.getElementById(id);
   const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -167,7 +167,7 @@
     { id: "pendientes", nombre: "Pendientes" },
     { id: "visitas", nombre: "Visitas" },
     { id: "analisis", nombre: "Análisis" },
-    { id: "documentos", nombre: "Documentos" },
+    { id: "documentos", nombre: "Informes" }, // id antiguo: así se recuerda la pestaña elegida
   ];
   let fichaAct = null, lineaAct = [], enAct = null, consultasAct = [], aplicadoAct = [];
   /* Consultas: lo de la base más lo que está solo en este teléfono. Si la base todavía no tiene la función, se ven las del teléfono. */
@@ -302,7 +302,7 @@
       una(vs[0]) + (vs.length > 1 ? vs.slice(1).map((v) => `<details class="more visita-ant"><summary>${esc(diaTxt(v.dia))} · ${esc(v.visita ? "visita" : "informe")}${v.docs.filter((r) => !r.corregido).map(codigoDe).find(Boolean) ? " · " + esc(v.docs.filter((r) => !r.corregido).map(codigoDe).find(Boolean)) : ""}</summary>${una(v)}</details>`).join("") : "");
   }
   /* Análisis: una consulta por predio (app_analisis, ~0,3 s en el predio más grande); el sector se filtra aquí sin volver a consultar. */
-  const analisisCache = {}; let estadoAn = { clase: "", param: "" };
+  const analisisCache = {}; let estadoAn = { clase: "" };
   async function panelAnalisis(el) {
     const c = contexto(); if (!c) return;
     el.innerHTML = '<p class="note">Consultando análisis…</p>';
@@ -310,43 +310,50 @@
       let P = analisisCache[c.predio];
       if (!P) { const { datos, en } = await rpc("app_analisis", { p_predio: c.predio }); P = analisisCache[c.predio] = FPAnalisis.preparar(datos); if (P) P.en = en; }
       if (panel !== "analisis" || !$("cePanel")) return;
-      const pintar = () => { el.innerHTML = aviso(P && P.en) + FPAnalisis.html(P, Object.assign({ lugar: c.lugar }, estadoAn)); FPAnalisis.conectar(el, estadoAn, (n) => { estadoAn = { clase: n.clase, param: n.param }; pintar(); }); };
+      const pintar = () => { el.innerHTML = aviso(P && P.en) + FPAnalisis.html(P, Object.assign({ lugar: c.lugar }, estadoAn)); FPAnalisis.conectar(el, estadoAn, (n) => { estadoAn = { clase: n.clase, params: n.params, sectores: n.sectores }; pintar(); }); };
       pintar();
     } catch (e) { falla(el, e); }
   }
   /* Documentos (NG-FUE-1): los originales vinculados a los datos de este predio o sector (app_fuentes, solo lectura, RLS).
      El original oficial queda en OneDrive (ruta + huella). Si existe copia de consulta privada (PDF aprobados, fotos reducidas),
      se abre con un enlace firmado que dura 5 minutos; la copia tiene su propia huella y apunta al original. */
-  const GRUPOS = [["informe", "Informes aprobados"], ["analisis", "Análisis de laboratorio"], ["planilla", "Planillas"], ["foto", "Fotos"], ["audio", "Audios"], ["documento", "Otros documentos"], ["datos", "Datos y respaldos"]];
   const kb = (b) => (!b ? "" : b >= 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(b / 1024)) + " KB");
   let docsAct = [];
   async function panelDocumentos(el) {
     const c = contexto(); if (!c) return;
-    el.innerHTML = '<p class="note">Consultando documentos…</p>';
+    el.innerHTML = '<p class="note">Consultando informes…</p>';
     try {
-      const { datos, en } = await rpc("app_fuentes", { p_lugar: c.lugar });
-      // copias de consulta registradas (E2): si la consulta falla o aún no existe en la base, los documentos se muestran igual
-      const copias = await rpc("app_copias_consulta", { p_lugar: c.lugar }).then((r) => r.datos || []).catch(() => []);
+      const leer = async (l) => { const { datos, en } = await rpc("app_fuentes", { p_lugar: l });
+        // copias de consulta registradas (E2): si la consulta falla o aún no existe en la base, la lista se muestra igual
+        const copias = await rpc("app_copias_consulta", { p_lugar: l }).then((r) => r.datos || []).catch(() => []);
+        const porSha = Object.fromEntries(copias.map((x) => [x.sha_original, x.consulta]));
+        return { en, docs: (datos || []).map((d) => (porSha[d.sha256] ? Object.assign({}, d, { consulta: porSha[d.sha256] }) : d)) }; };
+      const aqui = await leer(c.lugar);
+      // En un sector, también los informes de TODO el predio (casi todos se vinculan al predio): rotulados así, sin decir que tratan de ese sector
+      let delPredio = [];
+      if (c.sector) { const pr = await leer(c.predio); const ya = new Set(aqui.docs.map((d) => d.sha256));
+        delPredio = pr.docs.filter((d) => d.grupo === "informe" && !ya.has(d.sha256)).map((d) => Object.assign({}, d, { delPredio: true })); }
       if (panel !== "documentos" || !$("cePanel")) return;
-      const porSha = Object.fromEntries(copias.map((x) => [x.sha_original, x.consulta]));
-      docsAct = (datos || []).map((d) => (porSha[d.sha256] ? Object.assign({}, d, { consulta: porSha[d.sha256] }) : d));
-      if (!docsAct.length) { el.innerHTML = aviso(en) + '<p class="note">Todavía no hay documentos vinculados a este lugar en el núcleo.</p>'; return; }
-      // Solo lo que se puede abrir o leer: informes aprobados, análisis y todo lo que tenga copia para abrir (pedido del director 23-12).
-      // Fotos, audios, planillas y respaldos sin copia NO se listan aquí: no se borra nada; siguen en OneDrive y en el catálogo de la base.
-      const item = ([d, i]) => `<div class="item doc" data-doc="${i}"><b>${esc(d.nombre)}</b>` +
-        `<span class="note">${esc(fecha(d.fecha))}${(d.lugares || []).length ? " · " + esc(d.lugares.join(", ")) : ""} · ${d.datos} dato(s) vinculado(s)${d.bytes ? " · " + kb(d.bytes) : ""}</span>` +
-        (d.consulta && d.consulta.ruta ? `<span class="row"><button type="button" data-abrir="${i}">Abrir${d.consulta.reducida ? " (copia reducida)" : ""}</button><button type="button" data-enviar="${i}">${/\.pdf$/i.test(d.nombre || "") ? "Enviar el PDF" : "Enviar el archivo"}</button></span>` : d.uri ? `<a href="${esc(d.uri)}" target="_blank" rel="noopener">Abrir</a>` : "") +
+      // Solo lo que se abre: los informes aprobados y lo que tenga copia para abrir (pedidos del director 23-12). Los PDF de laboratorio
+      // sin copia no se listan: sus resultados están en «Análisis» y el original sigue en OneDrive y en el catálogo de la base.
+      const util = (d) => d.grupo === "informe" || !!(d.consulta && d.consulta.ruta) || !!d.uri;
+      const porFecha = (a, b) => String(b.fecha || "").localeCompare(String(a.fecha || ""));
+      docsAct = aqui.docs.filter(util).concat(delPredio).sort((a, b) => (a.grupo === "informe" ? 0 : 1) - (b.grupo === "informe" ? 0 : 1) || porFecha(a, b));
+      const item = (d, i) => `<div class="item doc" data-doc="${i}"><b>${esc(d.nombre)}</b>` +
+        `<span class="note">${esc(fecha(d.fecha))} · ${d.delPredio ? "de todo el predio" : esc((d.lugares || []).join(", "))}${d.bytes ? " · " + kb(d.bytes) : ""}</span>` +
+        (d.consulta && d.consulta.ruta ? `<span class="row"><button type="button" data-abrir="${i}">Abrir${d.consulta.reducida ? " (copia reducida)" : ""}</button><button type="button" data-enviar="${i}">${/\.pdf$/i.test(d.nombre || "") ? "Enviar el PDF" : "Enviar el archivo"}</button></span>`
+          : d.uri ? `<a href="${esc(d.uri)}" target="_blank" rel="noopener">Abrir</a>` : '<span class="note">Todavía sin copia para abrir en el teléfono (se sube sola desde el PC).</span>') +
         `<span class="note ruta">Original: ${esc(d.ruta)} · huella ${esc(String(d.sha256).slice(0, 12))}…</span></div>`;
-      const util = (d) => d.grupo === "informe" || d.grupo === "analisis" || !!(d.consulta && d.consulta.ruta) || !!d.uri;
-      const nUtil = docsAct.filter(util).length;
-      el.innerHTML = aviso(en) + (nUtil ? `<p class="note">${nUtil} documento(s) para abrir o leer. El original oficial está en OneDrive.</p>` +
-        GRUPOS.map(([g, t]) => { const xs = docsAct.map((d, i) => [d, i]).filter(([d]) => d.grupo === g && util(d)); if (!xs.length) return "";
-          return `<h3>${esc(t)} <small class="note">(${xs.length})</small></h3>` + xs.map(item).join(""); }).join("")
-        : '<p class="note">Todavía no hay informes ni análisis para abrir en este lugar.</p>');
+      const inf = docsAct.map((d, i) => [d, i]).filter(([d]) => d.grupo === "informe"), otros = docsAct.map((d, i) => [d, i]).filter(([d]) => d.grupo !== "informe");
+      el.innerHTML = aviso(aqui.en) + (!docsAct.length ? `<p class="note">Todavía no hay informes ${c.sector ? "de este sector ni del predio" : "de este predio"}.</p>` :
+        `<p class="note">${inf.length} informe(s)${c.sector && delPredio.length ? `, ${delPredio.length} de todo el predio` : ""}, del más reciente al más antiguo. El original oficial está en OneDrive.</p>` +
+        inf.map(([d, i]) => item(d, i)).join("") +
+        (otros.length ? `<h3>Otros archivos con copia <small class="note">(${otros.length})</small></h3>` + otros.map(([d, i]) => item(d, i)).join("") : ""));
       el.onclick = (e) => { const b = e.target.closest("[data-abrir]"); if (b) return abrirCopia(docsAct[+b.dataset.abrir], b);
         const s = e.target.closest("[data-enviar]"); if (s) enviarCopia(docsAct[+s.dataset.enviar], s); };
     } catch (e) { falla(el, e); }
   }
+
   /* Enlace firmado de 5 minutos para leer la copia de consulta (solo con sesión; la RLS de Storage decide). */
   async function enlaceCopia(d) {
     const token = await FPSesion.token(); if (!token) throw new Error("sin señal o sesión vencida: el documento no se puede abrir ahora");
@@ -478,7 +485,7 @@
   if ($("psSalir")) $("psSalir").onclick = salir;
   // una sesión abierta antes en este navegador (p. ej. en la app piloto) define a la dueña; si no calza, se cierra
   (function dueño() { const uid = FPSesion.usuario(), prop = localStorage.getItem(PROP); if (uid && !prop) localStorage.setItem(PROP, uid); else if (uid && prop && uid !== prop) { FPSesion.salir(); limpiarLocal(); } })();
-  document.addEventListener("fp:sel", (e) => { const antes = predio + "|" + lugar; seguir(e.detail || {}); if (predio + "|" + lugar !== antes) { estadoAn = { clase: "", param: "" }; if (predios.length) mostrar(pestana); } });
+  document.addEventListener("fp:sel", (e) => { const antes = predio + "|" + lugar; seguir(e.detail || {}); if (predio + "|" + lugar !== antes) { estadoAn = { clase: "" }; if (predios.length) mostrar(pestana); } });
 
   /* ---- arranque ---- */
   async function refrescar() {

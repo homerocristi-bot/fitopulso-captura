@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.23-u13";
+const VERSION = "2026.12.23-u14";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -1437,7 +1437,11 @@ async function avisoProteccion() {
 }
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").then((reg) => {
-    const ofrecer = (w) => { aviso(`Hay una versión nueva de la app. <button class="b" id="actualizar">Actualizar</button>`); $("actualizar").onclick = () => w.postMessage("activar"); };
+    const ofrecer = (w) => { aviso(`Hay una versión nueva de la app. <button class="b" id="actualizar">Actualizar</button>`); $("actualizar").onclick = () => w.postMessage("activar");
+      // también arriba, junto al número: se nota aunque se haya cerrado el aviso
+      const v = $("verCorta"); v.textContent = VER_CORTA + " · hay una más nueva: tocar para actualizar"; v.classList.add("nueva"); v.setAttribute("role", "button"); v.onclick = () => w.postMessage("activar"); };
+    // revisar si hay una versión nueva cada vez que se vuelve a la app (si estuvo abierta en segundo plano)
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
     if (reg.waiting && navigator.serviceWorker.controller) ofrecer(reg.waiting);
     reg.addEventListener("updatefound", () => { const w = reg.installing; w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) ofrecer(w); }); });
   }).catch((e) => console.warn("service worker", e));
@@ -1518,6 +1522,9 @@ addEventListener("popstate", cerrarVisor);
 
 /* ================= inicio ================= */
 $("ver").textContent = VERSION;
+// Número corto y visible arriba (pedido del director 23-12): «Versión 13» = la publicación u13; se compara a simple vista entre el P15 y el P30
+const VER_CORTA = (VERSION.match(/-u(\d+)$/) || [])[1] ? "Versión " + VERSION.match(/-u(\d+)$/)[1] : "Versión " + VERSION;
+$("verCorta").textContent = VER_CORTA;
 drawSel(); drawToques(); net();
 openDB().then(async (d) => {
   idb = d;

@@ -13,7 +13,7 @@ async function servir(c) {
     if (/\/auth\/v1\/user/.test(u)) return r.fulfill({ json: { id: "u-ana-0001", user_metadata: {} } });
     const m = u.match(/\/rest\/v1\/rpc\/(\w+)/); if (!m) return r.fulfill({ status: 404, json: {} });
     const fn = m[1], body = JSON.parse(r.request().postData() || "{}");
-    const datos = fn === "app_predios" ? [PRED] : fn === "app_inicio" ? { tareas: [], novedades: [] } : fn === "app_fuentes" || fn === "app_copias_consulta" ? [] : fn === "app_analisis" ? null
+    const datos = fn === "app_predios" ? [PRED] : fn === "app_inicio" ? { tareas: [], novedades: [] } : fn === "app_fuentes" || fn === "app_copias_consulta" ? [] : fn === "app_analisis" ? (FX.app_analisis || null)
       : fn === "app_linea" ? FX.app_linea.filter((x) => body.p_lugar === PRED.id || x.lugar === (PRED.sectores.find((s) => s.id === body.p_lugar) || {}).codigo)
       : FX[fn] !== undefined ? FX[fn] : [];
     return r.fulfill({ json: datos });
@@ -34,8 +34,10 @@ async function servir(c) {
   const panelTxt = () => p.textContent("#cePanel");
   const abrir = async (id) => { await p.click(`#cePaneles [data-panel="${id}"]`); await sleep(400); };
 
+  const vc = await p.textContent("#verCorta"); const V = (fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8").match(/-u(\d+)";/) || [])[1];
+  ok(vc === "Versión " + V && await p.isVisible("#verCorta"), "0 el número de versión se ve arriba sin buscarlo (" + vc + ")");
   const botones = await p.$$eval("#cePaneles [data-panel]", (x) => x.map((e) => e.textContent.trim()));
-  ok(botones.join("|") === "Pendientes|Visitas|Análisis|Documentos", "1 la ficha tiene cuatro botones: Pendientes, Visitas, Análisis y Documentos (" + botones.join(", ") + ")");
+  ok(botones.join("|") === "Pendientes|Visitas|Análisis|Informes", "1 la ficha tiene cuatro botones: Pendientes, Visitas, Análisis e Informes (" + botones.join(", ") + ")");
   ok(!/Resumen|Línea de tiempo|previsto/.test(await p.textContent("#cePaneles")), "2 ya no están Resumen, Línea de tiempo, Informes ni Chat");
   ok(await p.getAttribute('#cePaneles [data-panel="pendientes"]', "aria-selected") === "true", "3 abre en Pendientes");
 
@@ -84,7 +86,18 @@ async function servir(c) {
 
   // Análisis y Documentos siguen
   await abrir("analisis"); ok(await p.$("#cePanel") !== null, "25 Análisis sigue disponible");
-  await abrir("documentos"); await sleep(400); ok(/documento|Todavía no hay/.test(await panelTxt()), "26 Documentos sigue disponible");
+  if (FX.app_analisis) { // pedido del director 23-12: varios parámetros y varios sectores en el gráfico
+    await p.waitForSelector("#anSectores", { timeout: 5000 }).catch(() => {});
+    const graf = () => p.$$eval("#cePanel svg.graf-an", (x) => x.length), lineas = () => p.$$eval("#cePanel svg.graf-an:first-of-type g[class^=sc]", (x) => x.length);
+    ok(await graf() === 1, "25b el gráfico parte con un parámetro");
+    await p.click('#anParams [data-p]:not([aria-pressed="true"])'); await sleep(150);
+    ok(await graf() === 2, "25c al marcar otro parámetro aparece un segundo gráfico, con las mismas fechas");
+    for (const id of await p.$$eval('#anSectores [data-s]:not([aria-pressed="true"])', (x) => x.map((e) => e.dataset.s))) { await p.click(`#anSectores [data-s="${id}"]`); await sleep(120); }
+    ok(await p.$$eval('#anSectores [aria-pressed="true"]', (x) => x.length) >= 3 && await lineas() >= 3, "25d con varios sectores marcados se ve una línea de color por sector (" + await lineas() + ")");
+    ok(/L1/.test(await p.textContent("#cePanel")) && /L2/.test(await p.textContent("#cePanel")), "25e la leyenda dice qué color es cada sector");
+    await foto("6_graficos_varios.png");
+  }
+  await abrir("documentos"); await sleep(400); ok(/informe|Todavía no hay/.test(await panelTxt()), "26 Informes sigue disponible");
   ok(errores.length === 0, "27 sin errores de la página" + (errores.length ? ": " + errores.join(" | ") : ""));
   console.log(`\n${n - f}/${n} pruebas pasaron`); await b.close(); process.exit(f ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
