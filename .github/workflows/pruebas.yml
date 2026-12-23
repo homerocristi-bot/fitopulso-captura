@@ -34,7 +34,9 @@ jobs:
           ACTUAL=$(grep -m1 'const VERSION' app.js)
           BASE=""
           for c in $(git rev-list origin/main HEAD); do
-            if [ "$(git show "$c:app.js" 2>/dev/null | grep -m1 'const VERSION')" != "$ACTUAL" ]; then BASE=$c; break; fi
+            V=$(git show "$c:app.js" 2>/dev/null | grep -m1 'const VERSION')
+            case "$V" in *-a[0-9]*) continue;; esac   # «-aN» = versión de rama, nunca estuvo en un teléfono
+            if [ "$V" != "$ACTUAL" ]; then BASE=$c; break; fi
           done
           echo "versión anterior: $BASE"
           mkdir -p "$RUNNER_TEMP/anterior" && git archive "$BASE" | tar -x -C "$RUNNER_TEMP/anterior"
