@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.23-a2";
+const VERSION = "2026.12.23-a3";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -26,18 +26,17 @@ let PREDIOS = [...PREDIOS_DEMO, VARIOS, OTRO], FICHA = null;
 const vigentes = (f) => f.predios.filter((p) => !p.retirado).map((p) => ({ ...p, sectores: p.sectores.filter((s) => !s.retirado) }));
 function usarFicha(f) { FICHA = f; PREDIOS = [...(f ? vigentes(f) : PREDIOS_DEMO), VARIOS, OTRO]; }
 const sectoresDe = (p) => [TODO, ...((p && p.sectores) || [])];
-/* Varios sectores del mismo predio para un solo dictado u observación (state.sectores, dos o más). Se suman solo con «Varios
-   sectores» tocado, y eso se apaga al capturar: al pasar a otro lugar, tocar ese sector deja solo ese. */
+/* Uno o varios sectores del mismo predio para un dictado u observación (state.sectores, dos o más). Tocar marca, tocar de nuevo
+   desmarca. Lo marcado queda «usado» al capturar: el siguiente toque empieza de nuevo, y el sector anterior no se arrastra. */
 const listaTxt = (ss) => ss.map((s) => s.n).join(", ").replace(/, ([^,]*)$/, " y $1");
 const sectoresElegidos = (p) => { const v = ((p && p.sectores) || []).filter((s) => state.sectores.includes(s.id)); return v.length > 1 ? v.map((s) => ({ id: s.id, n: s.n })) : []; };
-function ponerSector(id) { state.sector = id || TODO.id; state.sectores = []; state.sumando = false; }
+function ponerSector(id) { state.sector = id || TODO.id; state.sectores = []; state.usada = true; }
 function tocarSector(id) {
-  if (!state.sumando || id === TODO.id) return ponerSector(id);
-  const antes = state.sectores.length ? state.sectores : state.sector === TODO.id ? [] : [state.sector];
-  const v = antes.includes(id) ? antes.filter((x) => x !== id) : [...antes, id];
-  state.sectores = v.length > 1 ? v : []; state.sector = v.length === 1 ? v[0] : TODO.id;
+  const antes = state.usada || id === TODO.id ? [] : state.sectores.length ? state.sectores : state.sector === TODO.id ? [] : [state.sector];
+  const v = id === TODO.id ? [] : antes.includes(id) ? antes.filter((x) => x !== id) : [...antes, id];
+  state.sectores = v.length > 1 ? v : []; state.sector = v.length === 1 ? v[0] : TODO.id; state.usada = false;
 }
-function dejarDeSumar() { if (state.sumando) { state.sumando = false; drawSel(); } }
+function marcarUsada() { if (!state.usada) { state.usada = true; guardarSel(); } }
 /* Predio y sector elegidos en pantalla en este momento (el dictado puede cambiarlos después, al leerlo). */
 function selActual() {
   const p = PREDIOS.find((x) => x.id === state.predio);
@@ -66,8 +65,8 @@ const ext = (type, name) => EXT[(type || "").split(";")[0]] || ((name || "").mat
 /* Jornada = día local del teléfono. El predio elegido vale solo para la jornada en curso: no hay predio por defecto,
    y al empezar un día nuevo hay que elegirlo otra vez (evita guardar en el predio de ayer sin darse cuenta). */
 const diaLocal = (d) => { const x = d ? new Date(d) : new Date(); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); };
-const state = { predio: "", sector: "predio", sectores: [], sumando: false, pend: [], transc: [], rec: null, cam: null, lugarOk: null, alcance: { tipo: "sin_asignar" }, recibido: null, nota: null };
-try { const s = JSON.parse(localStorage.getItem("fp-sel") || "{}"); if (s.dia === diaLocal() && s.predio) { state.predio = s.predio; if (s.sector) state.sector = s.sector; if (Array.isArray(s.sectores)) state.sectores = s.sectores; if (s.alcance) state.alcance = s.alcance; } } catch (e) {}
+const state = { predio: "", sector: "predio", sectores: [], usada: true, pend: [], transc: [], rec: null, cam: null, lugarOk: null, alcance: { tipo: "sin_asignar" }, recibido: null, nota: null };
+try { const s = JSON.parse(localStorage.getItem("fp-sel") || "{}"); if (s.dia === diaLocal() && s.predio) { state.predio = s.predio; if (s.sector) state.sector = s.sector; if (Array.isArray(s.sectores)) state.sectores = s.sectores; if (s.usada === false) state.usada = false; if (s.alcance) state.alcance = s.alcance; } } catch (e) {}
 
 /* ================= IndexedDB ================= */
 let idb;
@@ -130,15 +129,13 @@ function drawSel() {
   if (p) { const v = state.sectores.filter((id) => (p.sectores || []).some((s) => s.id === id)); if (v.length < 2) { if (v.length) state.sector = v[0]; state.sectores = []; } else state.sectores = v; } // un sector que salió de la ficha no queda elegido
   $("fichaEstado").innerHTML = FICHA ? `Ficha ${FICHA.origen === "base" ? "tomada de la base FitoPulso" : "cargada desde archivo"}: ${vigentes(FICHA).length} predio(s), ${vigentes(FICHA).reduce((n, x) => n + x.sectores.length, 0)} sectores · ${esc(fecha(FICHA.cargada))} · huella ${FICHA.sha256.slice(0, 8)}` : "<b>Modo prueba:</b> se muestran predios de demostración. Entra con tu usuario (sección 4) para traer tus predios desde la base, o carga la ficha (archivo .json de OneDrive).";
   if (p === VARIOS) editorAlcance($("sectores"), state.alcance, (a) => { state.alcance = a; dibujarFranja(p); guardarSel(); if (capturaPendiente()) persistirCaptura(); });
-  else $("sectores").innerHTML = !p ? '<p class="note" id="sinPredio"><b>Elige el predio donde estás.</b> No hay predio por defecto: sin elegirlo no se guarda nada.</p>' : sectoresDe(p).map((s) => `<button class="chip" data-s="${s.id}" aria-pressed="${state.sectores.length ? state.sectores.includes(s.id) : s.id === state.sector}">${esc(s.n)}<small>${esc(s.d)}</small></button>`).join("")
-    + ((p.sectores || []).length < 2 ? "" : `<button class="chip mas" data-mas aria-pressed="${state.sumando}">＋ Varios sectores<small>${state.sumando ? "toca los que correspondan" : "para un mismo dictado"}</small></button>`)
-    + (state.sectores.length ? `<p class="note" id="notaVarios">Lo que dictes, anotes o fotografíes ahora queda en <b>${esc(listaTxt(sectoresElegidos(p)))}</b>. Al pasar a otro lugar, toca ese sector y queda solo ese. Si vas a dar un conteo o una medida, elige un sector a la vez.</p>` : "");
+  else $("sectores").innerHTML = !p ? '<p class="note" id="sinPredio"><b>Elige el predio donde estás.</b> No hay predio por defecto: sin elegirlo no se guarda nada.</p>' : sectoresDe(p).map((s) => `<button class="chip" data-s="${s.id}" aria-pressed="${state.sectores.length ? state.sectores.includes(s.id) : s.id === state.sector}">${esc(s.n)}<small>${esc(s.d)}</small></button>`).join("");
   dibujarFranja(p);
   guardarSel();
   // una sola elección de predio y sector gobierna la captura y la ficha del predio
   try { document.dispatchEvent(new CustomEvent("fp:sel", { detail: { predio: p ? p.id : "", sector: state.sector } })); } catch (e) {}
 }
-function guardarSel() { try { localStorage.setItem("fp-sel", JSON.stringify({ predio: state.predio, sector: state.sector, dia: diaLocal(), ...(state.sectores.length ? { sectores: state.sectores } : {}), ...(state.predio === VARIOS.id ? { alcance: state.alcance } : {}) })); } catch (e) {} }
+function guardarSel() { try { localStorage.setItem("fp-sel", JSON.stringify({ predio: state.predio, sector: state.sector, dia: diaLocal(), usada: state.usada, ...(state.sectores.length ? { sectores: state.sectores } : {}), ...(state.predio === VARIOS.id ? { alcance: state.alcance } : {}) })); } catch (e) {} }
 /* La ficha del predio también puede cambiar el sector (o el predio) elegido: es la misma elección. */
 function elegir(predio, sector) {
   if (!PREDIOS.some((x) => x.id === predio)) return false;
@@ -148,6 +145,7 @@ function elegir(predio, sector) {
 /* Franja fija arriba: siempre a la vista el predio y sector en que se está trabajando; al tocarla se vuelve a «1. Predio y sector». */
 function dibujarFranja(p) {
   const s = p ? sectoresDe(p).find((x) => x.id === state.sector) || TODO : null, v = sectoresElegidos(p);
+  $("queda").innerHTML = !p ? "" : `Queda en: <b>${esc(p === VARIOS ? alcanceTxt(state.alcance) : v.length ? listaTxt(v) : s.id === TODO.id ? "todo el predio" : s.n)}</b>${v.length ? " · si vas a contar o medir, deja uno solo" : ""}`;
   // el predio se corta con «…» si no cabe; el sector siempre se ve entero
   $("franja").classList.toggle("falta", !p);
   if (p === VARIOS) { $("franjaTxt").innerHTML = `<span class="fp">${esc(alcanceTxt(state.alcance))}</span>`; return; }
@@ -155,7 +153,7 @@ function dibujarFranja(p) {
 }
 $("franja").onclick = () => { $("h-predio").scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => $("predio").focus({ preventScroll: true }), 400); };
 $("predio").onchange = (e) => { if (e.target.value === VARIOS.id && state.predio !== VARIOS.id) state.alcance = { tipo: "sin_asignar" }; state.predio = e.target.value; ponerSector(); state.lugarOk = null; drawSel(); if (capturaPendiente()) persistirCaptura(); };
-$("sectores").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (e.target.closest("[data-mas]")) { state.sumando = !state.sumando; drawSel(); } else if (b) { tocarSector(b.dataset.s); drawSel(); if (capturaPendiente()) persistirCaptura(); } });
+$("sectores").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (b) { tocarSector(b.dataset.s); drawSel(); if (capturaPendiente()) persistirCaptura(); } });
 
 /* ================= alcance de un registro: uno, varios, general o sin asignar =================
    Un registro es siempre uno solo. A qué predios y sectores corresponde se anota en r.alcances: capas que se suman (manda la
@@ -423,7 +421,7 @@ async function addFile(f, kind, extra, origen) {
   if (!f || !f.size) return;
   const a = { file: f, kind, url: URL.createObjectURL(f), ...(extra || {}) };
   if (!a.captura) a.captura = await contextoCaptura(origen || "archivo", f);
-  state.pend.push(a); drawPend(); dejarDeSumar();
+  state.pend.push(a); drawPend(); marcarUsada();
   // el original queda en la base apenas se captura, direccionado por su huella
   a.sha256 = await sha(f);
   await tx(["originales"], "readwrite", (t) => { t.objectStore("originales").put({ sha256: a.sha256, blob: new Blob([f], { type: f.type || "" }), bytes: f.size, mime: f.type || "", creado: new Date().toISOString(), origen: "captura en curso" }); });
@@ -434,7 +432,7 @@ async function recuperarCaptura() {
   if (!c && !g) return;
   let n = 0, falt = 0;
   if (c) {
-    if (c.predio && diaLocal(c.actualizado) === diaLocal()) { state.predio = c.predio; ponerSector(c.sector); state.sectores = c.sectores || []; if (c.alcance) state.alcance = c.alcance; drawSel(); } // de otro día: el predio se vuelve a elegir
+    if (c.predio && diaLocal(c.actualizado) === diaLocal()) { state.predio = c.predio; ponerSector(c.sector); state.sectores = c.sectores || []; state.usada = true; if (c.alcance) state.alcance = c.alcance; drawSel(); } // de otro día: el predio se vuelve a elegir
     if (c.recibido) { state.recibido = c.recibido; drawRecibido(); }
     if (c.texto && !$("texto").value) { $("texto").value = c.texto; state.nota = c.nota || null; }
     for (const it of c.items || []) {
@@ -492,7 +490,7 @@ const huellaTexto = async (t) => { try { return [...new Uint8Array(await crypto.
 // al cerrar una captura (guardada o descartada) se recuerda el mensaje pegado solo, para no volver a ofrecerlo
 function recordarPegado() { const h = state.autoPegado; state.autoPegado = null; if (!h) return;
   try { localStorage.setItem(USADOS, JSON.stringify([h, ...usados().filter((x) => x !== h)].slice(0, 30))); } catch (e) {} }
-function limpiar() { recordarPegado(); state.pend.forEach((a) => URL.revokeObjectURL(a.url)); state.pend = []; state.transc = []; state.recibido = null; state.nota = null; state.sumando = false; $("recDe").value = ""; drawRecibido(); $("texto").value = ""; drawPend(); return persistirCaptura(); }
+function limpiar() { recordarPegado(); state.pend.forEach((a) => URL.revokeObjectURL(a.url)); state.pend = []; state.transc = []; state.recibido = null; state.nota = null; $("recDe").value = ""; drawRecibido(); $("texto").value = ""; drawPend(); return persistirCaptura(); }
 $("limpiar").onclick = () => {
   if (!capturaPendiente()) return;
   $("dlgIn").innerHTML = `<h2>¿Descartar la captura en curso?</h2><p>Se quitan de la pantalla ${state.pend.length} archivo(s)${$("texto").value.trim() ? " y la nota" : ""}. No se crea ningún registro.</p><div class="row"><button class="b danger" id="okDesc">Descartar</button><button class="b" id="noDesc">Seguir capturando</button></div>`;
@@ -501,7 +499,7 @@ $("limpiar").onclick = () => {
 };
 let tTexto = null; $("texto").addEventListener("input", () => {
   if (!$("texto").value.trim()) { state.nota = null; recordarPegado(); } // la nota recuerda dónde se empezó a escribir; borrar lo pegado = descartarlo
-  else if (!state.nota) { const g = gpsAhora(); state.nota = { capturado_en: new Date().toISOString(), contexto: selActual(), gps: g.pos, gps_estado: g.estado }; dejarDeSumar(); }
+  else if (!state.nota) { const g = gpsAhora(); state.nota = { capturado_en: new Date().toISOString(), contexto: selActual(), gps: g.pos, gps_estado: g.estado }; marcarUsada(); }
   clearTimeout(tTexto); tTexto = setTimeout(persistirCaptura, 400); actualizarAvisoCaptura(); });
 
 /* ================= dictado: grabación directa + texto en vivo opcional ================= */
@@ -529,7 +527,7 @@ async function iniciarDictado() {
   catch (e) { $("msg").innerHTML = `<span class="err">No se pudo usar el micrófono (${esc(e.name || e.message)}). Revisa el permiso del micrófono para esta app.</span>`; return; }
   const mime = mimeAudio(); const rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 64000 } : undefined);
   const r = { stream, rec, chunks: [], t0: Date.now(), finales: [], parcial: "", srErr: null, sr: null, activo: true };
-  r.captura = { origen: "dictado_app", canal: "microfono", capturado_en: new Date().toISOString(), contexto: selActual(), ...(() => { const g = gpsAhora(); return { gps: g.pos, gps_estado: g.estado }; })() }; dejarDeSumar();
+  r.captura = { origen: "dictado_app", canal: "microfono", capturado_en: new Date().toISOString(), contexto: selActual(), ...(() => { const g = gpsAhora(); return { gps: g.pos, gps_estado: g.estado }; })() }; marcarUsada();
   rec.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
   rec.start(1000);
   // guardado parcial de la grabación cada 3 s y al salir de la app: si se corta, se rescata al reabrir

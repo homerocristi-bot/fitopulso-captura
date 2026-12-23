@@ -33,7 +33,7 @@
     <h2 id="h-predio">1. Predio y sector</h2>
     <select id="predio" aria-label="Predio"></select>
     <div class="chips" id="sectores" role="group" aria-label="Sector"></div>
-    <p class="note">Si dictas otro predio o sector («para el sector 7…»), lo dicho manda sobre lo elegido aquí.</p>
+    <p class="note">Toca uno o varios. Si al dictar nombras otro, vale lo que dices.</p>
   </section>
 
   <section class="card" aria-labelledby="h-central" id="secCentral">
@@ -83,6 +83,7 @@
   <section class="card" aria-labelledby="h-obs">
     <h2 id="h-obs">2. Observación</h2>
     <div id="recibidaMsg" class="banner" role="status" aria-live="polite" hidden></div>
+    <p class="queda" id="queda" aria-live="polite"></p>
     <div class="rowbig">
       <button class="b big p" id="dictar" aria-pressed="false">🎙 Dictar</button>
       <label class="b big" for="fFoto">📷 Foto<input id="fFoto" type="file" accept="image/*" capture="environment"></label>

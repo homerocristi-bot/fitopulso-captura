@@ -13,7 +13,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), DICHO = /Hojas amar
   await p.waitForFunction(() => [...document.querySelectorAll("#predio option")].some((o) => o.value === "pred_b"), null, { timeout: 8000 });
   await p.selectOption("#predio", "pred_b"); await sleep(500); await p.click('#ceTabs [data-t="ficha"]');
   const visitas = async (sector, foto) => {
-    await p.click(`#sectores [data-s="${sector}"]`); await sleep(900); await p.waitForSelector('#cePaneles [data-panel="visitas"]'); await p.click('#cePaneles [data-panel="visitas"]'); await sleep(300);
+    await p.click('#sectores [data-s="predio"]'); if (sector !== "predio") await p.click(`#sectores [data-s="${sector}"]`); await sleep(900); await p.waitForSelector('#cePaneles [data-panel="visitas"]'); await p.click('#cePaneles [data-panel="visitas"]'); await sleep(300);
     if (foto && process.env.FOTO) { await p.locator("#cePanel").screenshot({ path: path.join(process.env.FOTO, foto) }); }
     const t = await p.textContent("#cePanel"); return { veces: (t.match(DICHO) || []).length, t };
   };
@@ -22,7 +22,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), DICHO = /Hojas amar
   ok(/S\.?1 y S\.?3/.test(s1.t), "y dice que es de S1 y S3, no solo de ese sector");
   ok(s2.veces === 0, "en S2 no aparece");
   ok(pr.veces === 1 && /S\.?1 y S\.?3/.test(pr.t), `en el predio aparece una sola vez, con sus sectores (${pr.veces})`);
-  await p.click('#sectores [data-s="sec_b-1"]'); await p.click("[data-mas]"); await p.click('#sectores [data-s="sec_b-3"]'); await sleep(900);
+  await p.click('#sectores [data-s="predio"]'); await p.click('#sectores [data-s="sec_b-1"]'); await p.click('#sectores [data-s="sec_b-3"]'); await sleep(900);
   ok(await p.textContent("#franjaTxt") === "Boldo · S1 y S3" && !errores.length, "elegir dos sectores no altera la ficha abierta" + errores.join());
   await b.close(); console.log(`\n${n - f}/${n} comprobaciones`); process.exit(f ? 1 : 0);
 })();

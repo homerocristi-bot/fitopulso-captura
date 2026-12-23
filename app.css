@@ -153,7 +153,6 @@ select.falta{border:2px solid var(--soil);background:var(--soilbg);font-weight:6
 .codigo{font-size:13px;background:var(--leafbg);color:var(--leaf);padding:2px 8px;border-radius:6px;white-space:nowrap}
 details.visita-ant{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:10px}
 /* varios sectores para un mismo dictado u observación */
-.chip.mas{border-style:dashed;grid-column:1/-1}
-#notaVarios{grid-column:1/-1}
+.queda{margin:0;font-size:16px}.queda:empty{display:none}
 .att .als{padding:4px 0 0}
 .att .alb{font-size:14px;padding:0 6px}

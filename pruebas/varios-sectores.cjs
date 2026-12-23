@@ -44,16 +44,18 @@ const LUGAR = { pred_a1: { latitude: -33.05, longitude: -71.2 }, pred_a2: { lati
   const ESPERADO = "pred_a1/sec_a1-1 pred_a1/sec_a1-7 pred_a2/predio pred_b/sec_b-2", NOMBRE = "Alerce 1 (S1, S7) + Alerce 2 + Boldo (S2)";
   const verdes = (p) => p.$$eval("#sectores [data-s]", (e) => e.filter((x) => x.getAttribute("aria-pressed") === "true").map((x) => x.textContent.replace(/o lo digo.*/, "").trim()).join());
   const franja = (p) => p.textContent("#franjaTxt");
-  const tocar = (p, s) => p.click(`[data-s="${s}"]`), mas = (p) => p.click("[data-mas]");
+  const tocar = (p, s) => p.click(`[data-s="${s}"]`);
   const dictar = async (p) => { const n = await p.$$eval("#adjuntos figure", (e) => e.length); await p.click("#dictar"); await sleep(1300); await p.click("#dictar"); await p.waitForFunction((k) => document.querySelectorAll("#adjuntos figure").length === k + 1, n); await sleep(150); await p.evaluate(() => window.__fp.esperar()); };
   const secs = (c) => (c.contexto.sectores || [c.contexto.sector]).map((s) => s.id).join();
   try {
     srv = await servir(APP); A = await abrir("a"); let p = A.p; await cargarFicha(p);
     // ---------- 1. tocar ----------
     await en(p, "pred_b", "sec_b-1"); await tocar(p, "sec_b-3");
-    check(await verdes(p) === "S3", "un toque normal sigue eligiendo un solo sector (como hoy)", await verdes(p));
-    await tocar(p, "sec_b-1"); await mas(p); await tocar(p, "sec_b-3");
-    check(await verdes(p) === "S1,S3" && await franja(p) === "Boldo · S1 y S3", "«Varios sectores»: S1 y S3 quedan en verde y arriba dice cuáles", await franja(p));
+    check(await verdes(p) === "S1,S3" && await franja(p) === "Boldo · S1 y S3", "basta con tocar S1 y S3: quedan en verde y arriba dice cuáles", await franja(p));
+    check(/^Queda en: S1 y S3/.test(await p.textContent("#queda")), "junto a «Dictar» también se lee dónde queda", await p.textContent("#queda"));
+    await tocar(p, "sec_b-3"); check(await verdes(p) === "S1", "tocar de nuevo desmarca", await verdes(p));
+    await tocar(p, "sec_b-1"); check(await verdes(p) === "Todo el predio", "sin ninguno marcado vuelve a «Todo el predio»", await verdes(p));
+    await tocar(p, "sec_b-1"); await tocar(p, "sec_b-3");
     await p.locator("#h-predio").scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(OUT, "1_varios_sectores.png") });
     check((await p.evaluate(() => document.documentElement.scrollWidth)) <= 360, "no ensancha la pantalla de 360 px");
     await p.click("#toques [data-toque]"); await sleep(300);
@@ -74,15 +76,16 @@ const LUGAR = { pred_a1: { latitude: -33.05, longitude: -71.2 }, pred_a2: { lati
     await abrirReg(p, r.id); await p.locator("#dlg").screenshot({ path: path.join(OUT, "3_registro.png") });
     check(/Boldo · S1 y S3/.test(await p.textContent("#dlgIn")), "dentro del registro se lee «S1 y S3»"); await p.click("#cerrar");
     // ---------- 3. volver a uno, quitar, cambiar ----------
-    await tocar(p, "sec_b-1"); await mas(p); await tocar(p, "sec_b-3"); await tocar(p, "sec_b-4"); await tocar(p, "sec_b-3");
+    await tocar(p, "sec_b-1"); check(await verdes(p) === "S1", "después de guardar también se empieza de nuevo", await verdes(p)); await tocar(p, "sec_b-3"); await tocar(p, "sec_b-4"); await tocar(p, "sec_b-3");
     check(await franja(p) === "Boldo · S1 y S4", "tocar de nuevo uno verde lo quita", await franja(p));
     await p.reload(); await p.waitForFunction(() => window.__fp && document.getElementById("resumen").textContent); await sleep(300);
-    check(await franja(p) === "Boldo · S1 y S4", "al reabrir el mismo día sigue a la vista lo elegido");
+    check(await franja(p) === "Boldo · S1 y S4", "al reabrir el mismo día sigue a la vista lo elegido"); await tocar(p, "sec_b-2");
+    check(await franja(p) === "Boldo · S1, S2 y S4", "y se puede seguir marcando, porque todavía no se había capturado nada", await franja(p));
     await p.selectOption("#predio", "pred_a1"); check(await franja(p) === "Alerce 1 · todo el predio", "al cambiar de predio no se arrastra ningún sector");
-    await tocar(p, "sec_a1-1"); await mas(p); await tocar(p, "sec_a1-2"); await tocar(p, "predio");
+    await tocar(p, "sec_a1-1"); await tocar(p, "sec_a1-2"); await tocar(p, "predio");
     check(await verdes(p) === "Todo el predio", "«Todo el predio» vuelve a uno", await verdes(p));
     // ---------- 4. nota sola y consulta recibida ----------
-    await tocar(p, "sec_a1-2"); await mas(p); await tocar(p, "sec_a1-7"); await p.fill("#texto", "Hay que eliminar brotes."); const n = await guardar(p);
+    await tocar(p, "sec_a1-2"); await tocar(p, "sec_a1-7"); await p.fill("#texto", "Hay que eliminar brotes."); const n = await guardar(p);
     check(await titulo(p, n.id) === "Alerce 1 (S2, S7)" && secs(n.original.texto_captura) === "sec_a1-2,sec_a1-7" && n.lecturas.length === 1 && !JSON.stringify(n.lecturas[0].items).includes("S2"), "una nota en S2 y S7: un registro, y el borrador no elige uno por su cuenta");
     // ---------- 5. respaldo, y versión anterior ----------
     const b64 = await p.evaluate(async () => { const { zip } = await window.__fp.crearPaquete(); let t = ""; for (const b of new Uint8Array(await zip.arrayBuffer())) t += String.fromCharCode(b); return btoa(t); });
