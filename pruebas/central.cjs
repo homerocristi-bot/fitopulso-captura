@@ -43,7 +43,7 @@ const texto = (p, s) => p.textContent(s);
   // Ficha
   await A.p.click('#ceTabs [data-t="ficha"]'); await A.p.waitForFunction(() => /Pendientes/.test(document.getElementById("ceFicha").textContent));
   ok((await A.p.$$eval("#ceLugares .chip", (c) => c.map((x) => x.textContent))).join() === "Todo el predio,S1,S2,S7,S10", "14 Ficha: predio y sectores en orden real");
-  ok(/6 registro/.test(await texto(A.p, "#ceFicha")), "15 Ficha del predio con su línea de tiempo (6 registros)");
+  ok(/Predio prueba/.test(await texto(A.p, "#ceFicha h3")) && !/registro\(s\) en el núcleo/.test(await texto(A.p, "#ceFicha")), "15 Ficha del predio con su nombre, sin el conteo interno de registros");
   await A.p.click('#ceLugares [data-l="s2"]'); await A.p.waitForFunction(() => /S2 · Predio prueba/.test(document.getElementById("ceFicha").textContent));
   await A.p.click('#cePaneles [data-panel="visitas"]'); await sleep(300);
   ok(/1 foto\(s\) o audio\(s\) sin transcripción/.test(await texto(A.p, "#cePanel")), "16 Ficha de sector, Visitas: la visita con solo una foto se ve con su aviso (original en OneDrive)");

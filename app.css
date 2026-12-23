@@ -101,7 +101,7 @@ select.falta{border:2px solid var(--soil);background:var(--soilbg);font-weight:6
 #secCentral input[type=date]{font:inherit;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 #secCentral input[type=password],#accBox input[type=email],#accBox input[type=password]{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
 /* NG-ENT-1 · paneles de la ficha y análisis */
-.tabs.paneles{grid-template-columns:repeat(auto-fit,minmax(96px,1fr));margin:10px 0}
+.tabs.paneles{grid-template-columns:repeat(2,1fr);gap:6px;margin:10px 0}
 .tabs.paneles button{font-size:14px}
 .tabs.paneles small{font-weight:400;font-size:11px;display:block}
 .item.previsto{border-style:dashed}

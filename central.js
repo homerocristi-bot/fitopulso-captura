@@ -203,7 +203,7 @@
       const datosFijos = [L.superficie_ha ? `superficie ${L.superficie_ha} ha` : "", L.poste ? `poste ${L.poste}` : ""].filter(Boolean).join(" · ");
       el.innerHTML = chips + aviso(en) +
         `<h3>${esc(L.nivel === "predio" ? L.nombre || L.codigo : (L.codigo || "") + (f.padre ? " · " + (f.padre.nombre || f.padre.codigo) : ""))}</h3>` +
-        `<p class="note">${f.registros} registro(s) en el núcleo${datosFijos ? " · " + esc(datosFijos) : ""}.</p>` +
+        (datosFijos ? `<p class="note">${esc(datosFijos)}.</p>` : "") +
         `<div class="tabs paneles" id="cePaneles" role="tablist">${PANELES.map((x) => `<button data-panel="${x.id}" role="tab" aria-selected="${x.id === panel}">${esc(x.nombre)}${x.previsto ? " <small>(previsto)</small>" : ""}</button>`).join("")}</div>` +
         `<div id="cePanel"></div>`;
       $("ceLugares").onclick = (e) => { const b = e.target.closest("[data-l]"); if (!b) return; lugar = b.dataset.l;
