@@ -80,7 +80,7 @@ function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.
     await page.fill("#texto", ""); await page.evaluate(() => window.__fp.esperar());
 
     // ---------- 3. ficha de predios canónicos ----------
-    await page.click("text=Predios de este teléfono"); await page.setInputFiles("#fFicha", fFicha);
+    await page.evaluate(() => { const d = document.getElementById("diag"); d.open = true; d.querySelector("details.more").open = true; }); await page.setInputFiles("#fFicha", fFicha);
     await page.waitForFunction(() => /Ficha cargada/.test(document.getElementById("fichaMsg").textContent));
     const opciones = await page.$$eval("#predio option", (o) => o.map((x) => x.value).filter(Boolean)); // "" = «— Elige el predio —» (sin predio por defecto desde 2026.12.15-1)
     await page.selectOption("#predio", "pred_prueba-1");

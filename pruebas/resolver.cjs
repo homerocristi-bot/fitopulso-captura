@@ -48,7 +48,7 @@ function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.
     await page.reload(); await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     check(await page.isHidden("#etiqueta"), "sin etiqueta, la app se abre como siempre (panel oculto)");
     // 2. ficha con prefijos y recursos
-    await page.click("text=Predios de este teléfono"); await page.setInputFiles("#fFicha", fFicha);
+    await page.evaluate(() => { const d = document.getElementById("diag"); d.open = true; d.querySelector("details.more").open = true; }); await page.setInputFiles("#fFicha", fFicha);
     await page.waitForFunction(() => /Ficha cargada/.test(document.getElementById("fichaMsg").textContent));
     const f = await page.evaluate(() => window.__fp.ficha());
     const recs = f.predios[0].sectores[1].recursos || [];

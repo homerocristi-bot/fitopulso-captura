@@ -46,7 +46,7 @@ function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.
     const botones = await page.$$eval("#toques [data-toque]", (b) => b.map((x) => x.textContent.trim()));
     check(botones.length === 1 && /Revisé trampa/.test(botones[0]), "aparece el botón «Revisé trampa» bajo Dictar/Foto", botones.join(","));
     // 3. con ficha: un toque en el sector 3
-    await page.click("text=Predios de este teléfono"); await page.setInputFiles("#fFicha", fFicha);
+    await page.evaluate(() => { const d = document.getElementById("diag"); d.open = true; d.querySelector("details.more").open = true; }); await page.setInputFiles("#fFicha", fFicha);
     await page.waitForFunction(() => /Ficha cargada/.test(document.getElementById("fichaMsg").textContent));
     await page.waitForTimeout(1500); await page.selectOption("#predio", "pred_prueba-1"); await page.click('[data-s="sec_prueba-3"]');
     await page.click('[data-toque="revise-trampa"]');
@@ -80,7 +80,7 @@ function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.
     check(t2?.sector.id === "sec_prueba-3" && /Sector 3/.test(await page.textContent("#toqueMsg")), "el aviso del toque dice en qué sector quedó, con «Anular» al lado");
     await ctx.setOffline(false);
     // 6. acciones propias desde la ficha
-    await page.click("text=Predios de este teléfono"); await page.setInputFiles("#fFicha", fFicha2);
+    await page.evaluate(() => { const d = document.getElementById("diag"); d.open = true; d.querySelector("details.more").open = true; }); await page.setInputFiles("#fFicha", fFicha2);
     await page.waitForFunction(() => /Ficha cargada/.test(document.getElementById("fichaMsg").textContent));
     const b2 = await page.$$eval("#toques [data-toque]", (b) => b.map((x) => x.dataset.toque));
     check(JSON.stringify(b2) === '["riego-abierto","riego-cerrado"]', "la ficha puede traer otras acciones (las mal formadas se ignoran)", b2.join(","));
@@ -93,7 +93,7 @@ function servir(dir) { if (srv) srv.kill(); srv = spawn("python3", ["-m", "http.
     const man = JSON.parse(fs.readFileSync(path.join(OUT, "z/manifiesto.json")));
     check(sumas === "OK" && man.registros.length === 4, "el paquete de respaldo lleva los 3 toques y el registro anterior, y se verifica con sha256sum", man.registros.length);
     const todos = await regs();
-    await page.click("#diag summary"); await page.click("#borrarTodo"); await page.fill("#confBorrar", "BORRAR"); await page.click("#okBorrar");
+    await page.evaluate(() => { document.getElementById("diag").open = true; }); await page.click("#borrarTodo"); await page.fill("#confBorrar", "BORRAR"); await page.click("#okBorrar");
     await page.waitForFunction(() => window.__fp.allRegs().then((r) => r.length === 0));
     await page.setInputFiles("#fImport", zip); await page.waitForFunction(() => /Recuperación verificada/.test(document.getElementById("respMsg").textContent), null, { timeout: 20000 });
     const norm = (x) => JSON.stringify(x.map((r) => ({ id: r.id, original: r.original, anul: r.anulaciones || null })).sort((a, b) => a.id.localeCompare(b.id)));
