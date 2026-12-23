@@ -33,7 +33,7 @@ const LUGAR_B = { latitude: -18.4300, longitude: -70.1000, accuracy: 8 };
   const limpiarMsg = () => page.evaluate(() => { document.getElementById("msg").textContent = ""; });
   const guardado = () => page.waitForFunction(() => /Guardado y verificado/.test(document.getElementById("msg").textContent), null, { timeout: 15000 });
   try {
-    await page.goto(URL_APP); await page.waitForFunction(() => window.__fp && document.getElementById("predio").options.length > 0);
+    await page.goto(URL_APP); await page.waitForFunction(() => window.__fp && document.getElementById("predio").options.length > 0 && document.getElementById("resumen").textContent); // «resumen» se escribe cuando la app terminó de abrir
     await page.setInputFiles("#fFicha", fFicha); await page.waitForFunction(() => /Ficha cargada/.test(document.getElementById("fichaMsg").textContent));
 
     // ---------- 1. sin predio por defecto ----------
