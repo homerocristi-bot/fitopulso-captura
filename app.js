@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.23-u5";
+const VERSION = "2026.12.23-a1";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -31,7 +31,7 @@ function selActual() {
   const p = PREDIOS.find((x) => x.id === state.predio);
   if (!p) return { predio: { id: "", nombre: "(predio sin elegir)" }, sector: { id: TODO.id, n: TODO.n, d: "" } };
   // para quien lea el registro sin conocer los alcances (versiones anteriores, adaptador del PC) es «otro»: nunca cae en un predio por arrastre
-  if (p === VARIOS) return { predio: { id: OTRO.id, nombre: alcanceTxt(state.alcance) }, sector: { id: TODO.id, n: "sin sector único", d: "" } };
+  if (p === VARIOS) return { predio: { id: OTRO.id, nombre: alcanceTxt(state.alcance) }, sector: { id: TODO.id, n: "sin sector único", d: "" }, alcance: alcanceListo(state.alcance) };
   const s = sectoresDe(p).find((x) => x.id === state.sector) || TODO;
   return { predio: { id: p.id, nombre: p.nombre, ...(FICHA && p.id !== "otro" ? { canonico: true } : {}) }, sector: { id: s.id, n: s.n, d: s.d || "" } };
 }
@@ -52,7 +52,7 @@ const ext = (type, name) => EXT[(type || "").split(";")[0]] || ((name || "").mat
 /* Jornada = día local del teléfono. El predio elegido vale solo para la jornada en curso: no hay predio por defecto,
    y al empezar un día nuevo hay que elegirlo otra vez (evita guardar en el predio de ayer sin darse cuenta). */
 const diaLocal = (d) => { const x = d ? new Date(d) : new Date(); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); };
-const state = { predio: "", sector: "predio", pend: [], transc: [], rec: null, cam: null, lugarOk: null, alcance: { tipo: "sin_asignar" }, recibido: null };
+const state = { predio: "", sector: "predio", pend: [], transc: [], rec: null, cam: null, lugarOk: null, alcance: { tipo: "sin_asignar" }, recibido: null, nota: null };
 try { const s = JSON.parse(localStorage.getItem("fp-sel") || "{}"); if (s.dia === diaLocal() && s.predio) { state.predio = s.predio; if (s.sector) state.sector = s.sector; if (s.alcance) state.alcance = s.alcance; } } catch (e) {}
 
 /* ================= IndexedDB ================= */
@@ -159,7 +159,27 @@ function alcanceTxt(a0) {
   if (a.tipo !== "lugares") return a.tipo === "general" ? "General (sin predio)" : "Sin asignar";
   return [...a.lugares.map((l) => l.nombre.replace(" (sintético)", "") + ((l.sectores || []).length ? ` (${l.sectores.map((s) => s.n).join(", ")})` : "")), ...a.por_confirmar.map((n) => n + " (por confirmar)")].join(" + ");
 }
-const lugarTxt = (r) => { const a = alcanceDe(r); return a ? alcanceTxt(a) : `${r.predio.nombre.replace(" (sintético)", "")} · ${r.sector.n}`; };
+/* Dónde se capturó cada audio, foto o nota de un registro. Al recorrer varios predios se puede guardar una sola vez al final: cada
+   uno conserva su lugar, y r.predio es solo lo que estaba elegido en pantalla al guardar (así está en los registros ya guardados). */
+const esVarios = (c) => { const x = c && c.contexto; return !!(x && (x.alcance || (x.predio && x.predio.id === OTRO.id && x.predio.nombre !== OTRO.nombre))); }; // lo segundo: 2026.12.23-u5
+const capturasDe = (r) => [...r.original.archivos.map((a) => a.captura), r.original.texto_captura, r.original.evento].filter(Boolean);
+function lugaresDe(r) {
+  const m = new Map();
+  for (const c of capturasDe(r)) {
+    const x = c.contexto; if (!x || !x.predio || !x.predio.id || esVarios(c)) continue;
+    const g = m.get(x.predio.id) || m.set(x.predio.id, { id: x.predio.id, nombre: x.predio.nombre.replace(" (sintético)", ""), sectores: new Map(), todo: null }).get(x.predio.id);
+    if (!x.sector || x.sector.id === TODO.id) g.todo = (x.sector && x.sector.n) || TODO.n; else g.sectores.set(x.sector.id, x.sector.n);
+  }
+  return [...m.values()];
+}
+const variosLugares = (r) => { const g = lugaresDe(r); return g.length > 1 || (g.length === 1 && g[0].sectores.size + (g[0].todo ? 1 : 0) > 1); };
+function lugarTxt(r) {
+  const a = alcanceDe(r), g = a && !a.al_capturar ? [] : lugaresDe(r); // lo que el asesor clasificó después manda en el nombre
+  if (!g.length) return a ? alcanceTxt(a) : `${r.predio.nombre.replace(" (sintético)", "")} · ${r.sector.n}`;
+  if (g.length === 1 && !a && !variosLugares(r)) return `${g[0].nombre} · ${[...g[0].sectores.values()][0] || g[0].todo}`;
+  const cs = capturasDe(r), sinP = cs.some((c) => c.contexto && c.contexto.predio && !c.contexto.predio.id);
+  return [...g.map((x) => { const s = [...x.sectores.values()]; return x.nombre + (!s.length ? "" : s.length > 5 ? ` (${s.length} sectores)` : ` (${s.join(", ")})`); }), ...(a && cs.some(esVarios) ? [alcanceTxt(a)] : []), ...(sinP ? ["algo sin predio elegido"] : [])].join(" + ");
+}
 /* Editor común (captura y clasificación posterior). Llama a `cambio` con el alcance completo cada vez que se toca algo. */
 function editorAlcance(el, inicial, cambio) {
   let a = JSON.parse(JSON.stringify({ lugares: [], por_confirmar: [], ...(inicial || { tipo: "sin_asignar" }) }));
@@ -235,7 +255,7 @@ function persistirCaptura() {
       vivo: (state.transc.find((t) => t.ref === a) || {}).texto || null }));
     const texto = $("texto").value;
     if (!items.length && !texto.trim()) await tx(["ajustes"], "readwrite", (t) => { t.objectStore("ajustes").delete(CAPTURA); });
-    else await setAj(CAPTURA, { predio: state.predio, sector: state.sector, ...(state.predio === VARIOS.id ? { alcance: state.alcance } : {}), ...(state.recibido ? { recibido: state.recibido } : {}), texto, items, actualizado: new Date().toISOString() });
+    else await setAj(CAPTURA, { predio: state.predio, sector: state.sector, ...(state.predio === VARIOS.id || state.pend.some((a) => esVarios(a.captura)) ? { alcance: state.alcance } : {}), ...(state.recibido ? { recibido: state.recibido } : {}), ...(state.nota && texto.trim() ? { nota: state.nota } : {}), texto, items, actualizado: new Date().toISOString() });
     actualizarAvisoCaptura();
   }).catch((e) => { $("msg").innerHTML = `<span class="err">No se pudo dejar la captura a salvo en el teléfono: ${esc(e.message || e)}</span>`; });
   return guardandoCaptura;
@@ -282,7 +302,7 @@ async function recuperarCaptura() {
   if (c) {
     if (c.predio && diaLocal(c.actualizado) === diaLocal()) { state.predio = c.predio; state.sector = c.sector; if (c.alcance) state.alcance = c.alcance; drawSel(); } // de otro día: el predio se vuelve a elegir
     if (c.recibido) { state.recibido = c.recibido; drawRecibido(); }
-    if (c.texto && !$("texto").value) $("texto").value = c.texto;
+    if (c.texto && !$("texto").value) { $("texto").value = c.texto; state.nota = c.nota || null; }
     for (const it of c.items || []) {
       const b = await getOrig(it.sha256); if (!b) { falt++; continue; }
       const f = new File([b.blob], it.nombre || "archivo", { type: it.mime || b.mime || "" });
@@ -302,7 +322,7 @@ async function recuperarCaptura() {
 }
 function ctxTxt(c) {
   if (!c) return "";
-  const lug = c.contexto ? esc(c.contexto.sector.id === "predio" ? c.contexto.predio.nombre.replace(" (sintético)", "") : c.contexto.sector.n) : "";
+  const x = c.contexto, lug = x ? esc(x.predio.nombre.replace(" (sintético)", "") + (x.sector.id === TODO.id ? "" : " · " + x.sector.n)) : "";
   const g = c.importado ? (c.exif?.gps ? "importada · GPS del archivo" : "importada · sin GPS") : c.gps ? `📍 ±${c.gps.precision_m} m` : "sin GPS";
   return `${lug} · ${g}`;
 }
@@ -320,14 +340,17 @@ $("adjuntos").onclick = (e) => {
 };
 for (const [id, k, origen] of [["fAudio", "audio", "grabadora"], ["fAudio2", "audio", "archivo"], ["fFoto", "foto", "camara"], ["fFoto2", "foto", "galeria"], ["fRecibido", "foto", "recibido"]])
   $(id).onchange = async (e) => { const fs = [...e.target.files]; e.target.value = ""; for (const f of fs) await addFile(f, k, k === "audio" ? await analizarAudio(f) : null, origen); };
-function limpiar() { state.pend.forEach((a) => URL.revokeObjectURL(a.url)); state.pend = []; state.transc = []; state.recibido = null; $("recDe").value = ""; drawRecibido(); $("texto").value = ""; drawPend(); return persistirCaptura(); }
+function limpiar() { state.pend.forEach((a) => URL.revokeObjectURL(a.url)); state.pend = []; state.transc = []; state.recibido = null; state.nota = null; $("recDe").value = ""; drawRecibido(); $("texto").value = ""; drawPend(); return persistirCaptura(); }
 $("limpiar").onclick = () => {
   if (!capturaPendiente()) return;
   $("dlgIn").innerHTML = `<h2>¿Descartar la captura en curso?</h2><p>Se quitan de la pantalla ${state.pend.length} archivo(s)${$("texto").value.trim() ? " y la nota" : ""}. No se crea ningún registro.</p><div class="row"><button class="b danger" id="okDesc">Descartar</button><button class="b" id="noDesc">Seguir capturando</button></div>`;
   $("dlg").showModal(); $("noDesc").onclick = () => $("dlg").close();
   $("okDesc").onclick = async () => { $("dlg").close(); await limpiar(); $("msg").textContent = "Captura descartada."; };
 };
-let tTexto = null; $("texto").addEventListener("input", () => { clearTimeout(tTexto); tTexto = setTimeout(persistirCaptura, 400); actualizarAvisoCaptura(); });
+let tTexto = null; $("texto").addEventListener("input", () => {
+  if (!$("texto").value.trim()) state.nota = null; // la nota recuerda dónde se empezó a escribir
+  else if (!state.nota) { const g = gpsAhora(); state.nota = { capturado_en: new Date().toISOString(), contexto: selActual(), gps: g.pos, gps_estado: g.estado }; }
+  clearTimeout(tTexto); tTexto = setTimeout(persistirCaptura, 400); actualizarAvisoCaptura(); });
 
 /* ================= dictado: grabación directa + texto en vivo opcional ================= */
 function mimeAudio() {
@@ -486,13 +509,12 @@ function distKm(a, b) {
   return 12742 * Math.asin(Math.sqrt(h));
 }
 const mediana = (v) => { const o = [...v].sort((a, b) => a - b), m = o.length >> 1; return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2; };
-function puntosDe(r) {
-  const cs = [...r.original.archivos.map((a) => a.captura), r.original.texto_captura, r.original.evento].filter(Boolean);
-  return cs.filter((c) => c.gps && !c.importado && c.gps.lat != null).map((c) => ({ lat: c.gps.lat, lon: c.gps.lon }));
+function puntosDe(r) { // cada posición cuenta para el predio donde se tomó, no para el elegido al guardar
+  return capturasDe(r).filter((c) => c.gps && !c.importado && c.gps.lat != null).map((c) => ({ predio: (c.contexto && c.contexto.predio && c.contexto.predio.id) || r.predio?.id, lat: c.gps.lat, lon: c.gps.lon }));
 }
 async function lugaresConocidos() {
   const pts = {}; let regs = []; try { regs = await allRegs(); } catch (e) {}
-  for (const r of regs) { if (!r.predio || !r.predio.id || r.predio.id === OTRO.id || (r.anulaciones || []).length) continue; (pts[r.predio.id] = pts[r.predio.id] || []).push(...puntosDe(r)); }
+  for (const r of regs) { if ((r.anulaciones || []).length) continue; for (const p of puntosDe(r)) if (p.predio && p.predio !== OTRO.id) (pts[p.predio] = pts[p.predio] || []).push(p); }
   const out = {};
   for (const p of PREDIOS) {
     if (p.id === OTRO.id) continue;
@@ -644,6 +666,13 @@ async function guardarRegistro() {
   $("guardar").disabled = true; $("guardarBar").disabled = true;
   try {
     const sel = selActual();
+    // lo capturado antes de elegir predio toma el elegido al guardar solo si no hay otro posible; en un recorrido queda dicho que faltó
+    const predios = new Set([sel.predio.id, ...state.pend.map((a) => a.captura?.contexto?.predio?.id).filter(Boolean)]);
+    if (predios.size === 1) for (const a of state.pend) if (a.captura && a.captura.contexto && !a.captura.contexto.predio.id) a.captura = { ...a.captura, contexto: sel, contexto_por: "elegido al guardar" };
+    // la nota escrita durante un recorrido queda donde se escribió; una nota sola queda en el predio elegido al guardar
+    const nota = state.pend.length && !state.recibido && state.nota && state.nota.contexto.predio.id ? state.nota : null;
+    const usoVarios = esVarios({ contexto: nota ? nota.contexto : texto.trim() ? sel : null }) || state.pend.some((a) => esVarios(a.captura));
+    const alc = alcanceListo(state.alcance), conAlcance = usoVarios || (state.predio === VARIOS.id && alc.tipo !== "sin_asignar");
     const archivos = [], blobs = [];
     for (const a of state.pend) {
       const f = a.file, h = await sha(f);
@@ -660,8 +689,9 @@ async function guardarRegistro() {
       original: { texto, sha256_texto: await shaTxt(texto), archivos,
         ...(state.recibido ? { recibido: { ...state.recibido, incorporado_en: ahora } } : {}),
         ...(g && state.recibido ? { texto_captura: { origen: "consulta_recibida", canal: state.recibido.canal, importado: true, incorporado_en: ahora, contexto: sel, gps: null, gps_estado: "consulta recibida: no se le asigna el GPS de este momento" } }
+          : nota ? { texto_captura: { origen: "nota_escrita", ...nota } }
           : g ? { texto_captura: { origen: "nota_escrita", capturado_en: ahora, contexto: sel, gps: g.pos, gps_estado: g.estado } } : {}) },
-      ...(state.predio === VARIOS.id ? { alcances: [{ creado: ahora, ...alcanceListo(state.alcance), autor: "asesor (este teléfono)", al_capturar: true }] } : {}),
+      ...(conAlcance ? { alcances: [{ creado: ahora, ...alc, autor: "asesor (este teléfono)", al_capturar: true }] } : {}),
       transcripciones: [], lecturas: [], revisiones: [], sync: {}
     };
     for (const t of state.transc) {
@@ -678,7 +708,7 @@ async function guardarRegistro() {
     // borrador inmediato y sin conexión (lectura por reglas)
     await generarLectura(id);
     await limpiar();
-    $("msg").innerHTML = `<span class="ok">Guardado y verificado en el teléfono</span> · ${archivos.length} archivo(s) · ${resumenGps(reg)}. ${reg.original.recibido ? "Consulta guardada; anota la respuesta en «Registros». " : ""}${reg.alcances ? `Alcance: <b>${esc(alcanceTxt(reg.alcances[0]))}</b>; puedes cambiarlo después en «Registros».` : reg.original.recibido ? "" : reg.lecturas?.length || baseTexto(reg).trim() ? "Borrador listo en «Registros»." : "Transcribe el audio para tener borrador."}`;
+    $("msg").innerHTML = `<span class="ok">Guardado y verificado en el teléfono</span> · ${archivos.length} archivo(s) · ${resumenGps(reg)}. ${reg.original.recibido ? "Consulta guardada; anota la respuesta en «Registros». " : ""}${variosLugares(reg) ? `Un solo registro con sus lugares: <b>${esc(lugarTxt(reg))}</b>. ` : ""}${reg.alcances ? `Alcance: <b>${esc(alcanceTxt(reg.alcances[0]))}</b>; puedes cambiarlo después en «Registros».` : reg.original.recibido ? "" : reg.lecturas?.length || baseTexto(reg).trim() ? "Borrador listo en «Registros»." : "Transcribe el audio para tener borrador."}`;
     render(); return true;
   } catch (e) { $("msg").innerHTML = `<span class="err">No se pudo guardar: ${esc(e.message || e)}. Lo capturado sigue en pantalla y guardado como captura en curso.</span>`; return false; }
   finally { $("guardar").disabled = false; $("guardarBar").disabled = false; }
@@ -711,7 +741,7 @@ async function generarLectura(id) {
   if (!fs.length) return r; // solo audio sin texto: no se inventa borrador
   if (!generaBorrador(r)) return r; // consulta recibida, general, varios o sin asignar: se guarda y se consulta, no se convierte en labores
   const al = alcanceDe(r), s1 = al && al.lugares[0].sectores.length === 1 ? al.lugares[0].sectores[0] : null;
-  const lec = FPReglas.validar(fs, FPReglas.leer(fs, al ? (s1 ? s1.n : TODO.n) : r.sector.n, al ? "" : r.sector.d));
+  const lec = FPReglas.validar(fs, FPReglas.leer(fs, al ? (s1 ? s1.n : TODO.n) : variosLugares(r) ? TODO.n : r.sector.n, al || variosLugares(r) ? "" : r.sector.d));
   const sin = audiosSinTexto(r); if (sin) lec.dudas_generales.push(`${sin} audio(s) sin transcribir: su contenido no está en este borrador.`);
   return agregarCapa(id, "lecturas", { ...lec, motor: "reglas-v2 tomate (en el teléfono)", base: { firma: firma(fs), fuentes: fs.map((f) => ({ id: f.id, sha256: f.sha256, etiqueta: f.etiqueta })) }, creado: new Date().toISOString() });
 }
@@ -807,7 +837,7 @@ async function openReg(id) {
   const items = cur ? cur.items : []; const pr = PREDIOS.find((p) => p.id === r.predio.id); const sectores = pr ? sectoresDe(pr) : [r.sector]; // registros antiguos (otra ficha o demostración) se abren igual
   const cap = r.captura || {}; const vivo = (cap.texto_en_vivo || []).map((v) => v.estado === "ok" ? "ok" : v.estado === "apagado" ? "apagado" : srTexto(v.error));
   const dudasG = lec ? (lec.dudas_generales || (lec.sector_distinto ? [`El dictado menciona ${lec.sector_mencionado}, pero se guardó en ${r.sector.n}.`] : [])) : [];
-  $("dlgIn").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h2>${alcanceDe(r) ? esc(lugarTxt(r)) : `${esc(r.sector.n)} · ${esc(r.predio.nombre)}`}</h2><button class="b" id="cerrar">Cerrar</button></div>
+  $("dlgIn").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h2>${alcanceDe(r) || variosLugares(r) ? esc(lugarTxt(r)) : `${esc(r.sector.n)} · ${esc(r.predio.nombre)}`}</h2><button class="b" id="cerrar">Cerrar</button></div>
     <div class="note">${fecha(r.creado)} · ${estado(r)[0]} · ${r.ubicacion ? `GPS del registro ${r.ubicacion.lat}, ${r.ubicacion.lon} (±${r.ubicacion.precision_m} m)` : resumenGps(r)}${vivo.length ? " · texto en vivo: " + esc([...new Set(vivo)].join("; ")) : ""}</div>
     <h3 style="margin:0">Original (no se modifica)</h3>
     ${r.original.evento ? `<div class="orig">👆 ${esc(r.original.evento.accion)} · ${fecha(r.original.evento.capturado_en)} · ${ctxTxt(r.original.evento)}</div>${(r.anulaciones || []).length ? `<div class="warn">Anulado el ${fecha(r.anulaciones[0].creado)}: ${esc(r.anulaciones[0].motivo)}. El toque original se conserva.</div>` : `<button class="b" id="anularToque">Anular este toque (fue por error)</button>`}` : ""}
@@ -822,7 +852,7 @@ async function openReg(id) {
     <div class="mono">huella nota ${r.original.sha256_texto.slice(0, 16)}… · ${r.original.archivos.length} archivo(s)</div>
     ${lec ? `<h3 style="margin:0">Borrador (${r.revisiones.length ? "revisión " + r.revisiones.length + " del asesor" : "lectura " + esc(lec.motor)})</h3>
     ${dudasG.map((d) => `<div class="warn">${esc(d)}</div>`).join("")}
-    <label for="secConf">Sector confirmado</label><select id="secConf">${sectores.map((s) => `<option ${s.n === (cur.sector_confirmado || r.sector.n) ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select>
+    <label for="secConf">Sector confirmado</label><select id="secConf">${sectores.map((s) => `<option ${s.n === (cur.sector_confirmado || (variosLugares(r) ? TODO.n : r.sector.n)) ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select>
     <p class="note">${esc(lec.resumen || "")}</p>
     <div id="items" style="display:flex;flex-direction:column;gap:8px">${items.map((it, i) => itemHTML(it, i)).join("")}</div>
     <div class="row"><button class="b" id="addIt">Agregar ítem</button><button class="b p" id="gRev">Guardar revisión</button></div>` : r.original.evento ? "" : r.original.recibido ? "" : !conPredioUnico(r) ? '<p class="note">Registro general, de varios predios o sin asignar: se conserva tal cual y no genera labores ni recomendaciones.</p>' : `<p class="note">Sin texto todavía: escucha el audio y escribe lo que dice, o transcríbelo con Whisper en el PC desde el paquete de respaldo.</p>`}
@@ -838,7 +868,9 @@ async function openReg(id) {
   if ($("alcEd")) {
     const s0 = sectores.find((s) => s.id === r.sector.id && s.id !== TODO.id); // un registro normal parte mostrando su predio y sector
     let nuevo = null;
-    editorAlcance($("alcEd"), alcanceDe(r) || (pr && pr !== OTRO ? { tipo: "lugares", lugares: [{ id: pr.id, nombre: pr.nombre, org_id: pr.org_id || null, sectores: s0 ? [{ id: s0.id, n: s0.n }] : [] }] } : null), (a) => { nuevo = a; });
+    const recorrido = lugaresDe(r).map((g) => [g, PREDIOS.find((p) => p.id === g.id && p !== OTRO)]).filter((x) => x[1]) // un recorrido parte con todos sus lugares
+      .map(([g, p]) => ({ id: p.id, nombre: p.nombre, org_id: p.org_id || null, sectores: g.todo ? [] : p.sectores.filter((s) => g.sectores.has(s.id)).map((s) => ({ id: s.id, n: s.n })) }));
+    editorAlcance($("alcEd"), alcanceDe(r) || (variosLugares(r) && recorrido.length ? { tipo: "lugares", lugares: recorrido } : null) || (pr && pr !== OTRO ? { tipo: "lugares", lugares: [{ id: pr.id, nombre: pr.nombre, org_id: pr.org_id || null, sectores: s0 ? [{ id: s0.id, n: s0.n }] : [] }] } : null), (a) => { nuevo = a; });
     $("gAlc").onclick = async () => {
       if (!nuevo) { $("dmsg").textContent = "No cambiaste la asociación."; return; }
       await agregarCapa(r.id, "alcances", { creado: new Date().toISOString(), ...nuevo, autor: "asesor (este teléfono)" });

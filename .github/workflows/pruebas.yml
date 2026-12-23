@@ -66,6 +66,9 @@ jobs:
       - name: Alcance de los registros (varios predios, general, sin asignar, clasificar después)
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/alcance.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/alcance"
+      - name: Un solo guardado después de visitar varios predios
+        if: success() || failure()   # cada prueba corre aunque falle una anterior
+        run: node pruebas/recorrido.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/recorrido"
       - name: Consultas recibidas (WhatsApp, teléfono, correo) desde teléfono y computador
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/consultas.cjs "$RUNNER_TEMP/consultas"
