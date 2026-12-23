@@ -464,7 +464,7 @@ function ctxTxt(c) {
 function precisar(a, i) {
   const c = a.captura || {}, x = (c.precisado && c.precisado.de) || c.contexto; if (!x || !x.sectores) return "";
   const b = (id, n, on) => `<button type="button" class="alb" data-fs="${esc(id)}" data-fi="${i}" aria-pressed="${on}">${esc(n)}</button>`;
-  return `<div class="als" role="group" aria-label="Sector de la foto ${i + 1}">${x.sectores.map((s) => b(s.id, s.n, !c.contexto.sectores && c.contexto.sector.id === s.id)).join("")}${b("", "Todos esos", !!c.contexto.sectores)}</div>`;
+  return `<div class="als" role="group" aria-label="Sector de la foto ${i + 1}">${x.sectores.map((s) => b(s.id, s.n, !c.contexto.sectores && c.contexto.sector.id === s.id)).join("")}${b("", x.sector.n, !!c.contexto.sectores)}</div>`;
 }
 function drawPend() {
   const a = state.pend.map((a, i) => a.kind === "foto"
