@@ -173,7 +173,7 @@ details.visita-ant{margin-top:10px;border:1px solid var(--line);border-radius:10
 /* gráfico único con varios ejes (24-12) */
 .graf-an .rej{stroke:var(--line);stroke-dasharray:2 3;opacity:.7}
 .graf-an .eje-tit{font-size:11px;font-weight:700;fill:var(--ink,#1b2a20)}
-.graf-an .fuera{font-size:11px;fill:var(--c)}
+.graf-an .fuera{font-size:11px;font-weight:700;fill:var(--c)}
 .graf-an g .pt-dud{fill:#c0392b;stroke:none}
 .an-ley{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 2px;font-size:14px;align-items:center}
 .an-ley span{display:inline-flex;align-items:center;gap:5px}
@@ -185,3 +185,6 @@ details.visita-ant{margin-top:10px;border:1px solid var(--line);border-radius:10
 .an-fechas .chips{display:flex;flex-wrap:wrap;gap:6px;width:100%}.an-fechas .chip{flex:0 0 auto;min-width:0;padding:6px 12px}
 .an-fechas input[type=date]{max-width:160px}
 .graf-an text{font-size:11px}
+.fecha-btn{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:15px}
+.fecha-btn::after{content:"📅";font-size:14px}
+.fecha-btn input[type=date]{position:absolute;inset:0;width:100%;height:100%;opacity:0;max-width:none;border:0;padding:0;cursor:pointer}

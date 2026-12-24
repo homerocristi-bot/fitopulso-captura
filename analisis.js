@@ -58,7 +58,7 @@ window.FPAnalisis = (function () {
     }
     h += "</tbody></table></div>";
     // Evolución (pedido del director 24-12): TODO en un solo gráfico, con un eje por escala (pH, dS/m, ppm…), y fechas a elegir.
-    // Color = sector; trazo y forma del punto = parámetro. Valores no numéricos («>20») no van en la línea pero se marcan ▲ arriba;
+    // Color = sector; trazo y forma del punto = parámetro. Valores no numéricos («>20») no van en la línea: arriba se escribe «NO3 >20» con el color del sector;
     // el punto hueco sigue marcando el año deducido y el rojo, el valor dudoso.
     const todas = P.filas.filter((f) => f.clase === clase);
     const secs = [...new Set(todas.map((f) => f.lugar_id))].map((id) => ({ id, cod: (P.lug[id] || {}).nivel === "sector" ? P.lug[id].codigo : "Predio" })).sort((a, b) => numSector(a.cod) - numSector(b.cod));
@@ -79,8 +79,9 @@ window.FPAnalisis = (function () {
     h += `<div class="chips" id="anParams" data-sel="${esc(selP.join(","))}">${paramsT.map((k) => `<button class="chip" data-p="${esc(k)}" aria-pressed="${selP.includes(k)}">${esc(nombre(k))}</button>`).join("")}</div>`;
     h += `<div class="chips" id="anSectores" data-sel="${esc(selS.join(","))}">${secs.map((x) => `<button class="chip sc${color(x.id)}" data-s="${esc(x.id)}" aria-pressed="${selS.includes(x.id)}"><i class="sw"></i>${esc(x.cod)}</button>`).join("")}</div>`;
     h += `<div class="an-fechas" id="anFechas" data-desde="${esc(desde)}" data-hasta="${esc(hasta)}"><div class="chips">${atajos.map(([id, t, d, a]) => `<button class="chip" data-r="${id}" data-d="${d}" data-a="${a}" aria-pressed="${desde === d && hasta === a}">${t}</button>`).join("")}</div>` +
-      `<label>Desde <input type="date" id="anDesde" value="${esc(desde)}" min="${esc(fMin)}" max="${esc(fMax || hoy)}"></label>` +
-      `<label>Hasta <input type="date" id="anHasta" value="${esc(hasta)}" min="${esc(fMin)}" max="${esc(hoy)}"></label></div>`;
+      // el calendario es el del teléfono, pero la fecha elegida se MUESTRA siempre como día-mes-año (el campo nativo la pinta según el idioma del navegador)
+      `<label>Desde <span class="fecha-btn"><span>${desde ? esc(fechaCorta(desde)) : "el inicio"}</span><input type="date" id="anDesde" value="${esc(desde)}" min="${esc(fMin)}" max="${esc(fMax || hoy)}" aria-label="Desde"></span></label>` +
+      `<label>Hasta <span class="fecha-btn"><span>${hasta ? esc(fechaCorta(hasta)) : "hoy"}</span><input type="date" id="anHasta" value="${esc(hasta)}" min="${esc(fMin)}" max="${esc(hoy)}" aria-label="Hasta"></span></label></div>`;
     const serie = (id, k) => todas.filter((f) => f.lugar_id === id && typeof f.par[k] === "number" && enRango(f.fecha)).map((f) => ({ x: f.fecha, y: f.par[k], ded: !f.anioConfirmado, dud: f.dudosos.has(k) })).sort((a, b) => a.x.localeCompare(b.x));
     const fuera = (id, k) => todas.filter((f) => f.lugar_id === id && f.par[k] != null && typeof f.par[k] !== "number" && enRango(f.fecha)).map((f) => ({ x: f.fecha, v: String(f.par[k]) }));
     const series = [];
@@ -125,14 +126,14 @@ window.FPAnalisis = (function () {
     for (const s of conDatos) { const e = ejes[params.find((p) => p.k === s.k).eje], xs = s.pts.map((p) => Date.parse(p.x)), forma = s.pi % 4;
       g += `<g class="sc${s.c}"><path d="${s.pts.map((p, i) => `${i ? "L" : "M"}${X(xs[i]).toFixed(1)},${Y(e, p.y).toFixed(1)}`).join(" ")}" class="ln"${TRAZOS[forma] ? ` stroke-dasharray="${TRAZOS[forma]}"` : ""}/>` +
         s.pts.map((p, i) => marca(forma, X(xs[i]), Y(e, p.y), p.dud ? "pt-dud" : p.ded ? "pt-ded" : "pt", `${esc(s.cod)} · ${esc(s.nom)} · ${esc(fechaCorta(p.x))}${p.ded ? " (año deducido)" : ""}: ${num(p.y)} ${esc(s.uni)}${p.dud ? " — dudoso" : ""}`)).join("") + "</g>"; }
-    for (const f of fueraT) g += `<g class="sc${f.s.c}"><text x="${X(Date.parse(f.x)).toFixed(1)}" y="${T - 3}" text-anchor="middle" class="fuera">▲<title>${esc(f.s.cod)} · ${esc(f.s.nom)} · ${esc(fechaCorta(f.x))}: ${esc(f.v)} (fuera de la escala del laboratorio)</title></text></g>`;
+    for (const f of fueraT) g += `<g class="sc${f.s.c}"><text x="${X(Date.parse(f.x)).toFixed(1)}" y="${T - 3}" text-anchor="middle" class="fuera">${esc(f.s.nom)} ${esc(f.v)}<title>${esc(f.s.cod)} · ${esc(f.s.nom)} · ${esc(fechaCorta(f.x))}: ${esc(f.v)} (fuera de la escala del laboratorio)</title></text></g>`;
     const n = conDatos.reduce((a, s) => a + s.pts.length, 0), solos = series.filter((s) => !s.pts.length && !s.fuera.length).map((s) => s.cod + " " + s.nom);
     const muestra = (pi) => `<svg class="ley" viewBox="0 0 30 12" width="30" height="12"><line x1="1" y1="6" x2="29" y2="6"${TRAZOS[pi % 4] ? ` stroke-dasharray="${TRAZOS[pi % 4]}"` : ""}/>${marca(pi % 4, 15, 6, "pt")}</svg>`;
     const lado = (i) => (i === 0 ? "eje izquierdo" : ejes.length === 2 ? "eje derecho" : `eje derecho ${i}`);
     const leyenda = `<div class="an-ley">${params.map((p) => `<span>${muestra(p.pi)} ${esc(p.nom)}${p.uni && p.uni !== "pH" ? " <small>" + esc(p.uni) + "</small>" : ""} <small class="note">(${lado(p.eje)})</small></span>`).join("")}` +
       `${sectores.map((x) => `<span class="sc${x.c}"><i class="sw"></i>${esc(x.cod)}</span>`).join("")}</div>`;
     return `<svg class="graf-an" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución de ${esc(params.map((p) => p.nom).join(", "))} en ${esc(sectores.map((x) => x.cod).join(", "))}">${g}</svg>` + leyenda +
-      `<p class="note">${n} valor(es)${n === 1 ? " — hay un solo análisis: no hay evolución que dibujar" : ""}${fueraT.length ? ` · ▲ arriba = ${fueraT.length} valor(es) fuera de la escala del laboratorio (p. ej. «${esc(fueraT[0].v)}»), sin línea` : ""}${solos.length ? " · sin datos: " + esc(solos.join(", ")) : ""}. Punto hueco = año deducido; rojo = valor dudoso.</p>`;
+      `<p class="note">${n} valor(es)${n === 1 ? " — hay un solo análisis: no hay evolución que dibujar" : ""}${fueraT.length ? ` · arriba, con el color del sector: ${fueraT.length} valor(es) fuera de la escala del laboratorio (p. ej. «${esc(fueraT[0].s.nom)} ${esc(fueraT[0].v)}»), sin línea` : ""}${solos.length ? " · sin datos: " + esc(solos.join(", ")) : ""}. Punto hueco = año deducido; rojo = valor dudoso.</p>`;
   }
 
   /* Conecta los botones del panel; cambiar devuelve el nuevo estado a quien llama. */

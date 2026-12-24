@@ -20,7 +20,7 @@ async function servir(c) {
   });
 }
 (async () => {
-  const b = await chromium.launch(); const c = await b.newContext({ viewport: { width: 400, height: 850 }, deviceScaleFactor: process.env.FOTO ? 2 : 1, locale: "es-CL", timezoneId: "America/Santiago" });
+  const b = await chromium.launch({ args: ["--lang=es-CL"] }); const c = await b.newContext({ viewport: { width: 400, height: 850 }, deviceScaleFactor: process.env.FOTO ? 2 : 1, locale: "es-CL", timezoneId: "America/Santiago" });
   await c.addInitScript(() => { addEventListener("DOMContentLoaded", () => { const d = document.getElementById("fichaBox"); if (d) d.open = true; }); });
   await servir(c); const p = await c.newPage(); const errores = []; p.on("pageerror", (e) => errores.push(e.message));
   await p.goto("http://localhost:8090/"); await p.waitForFunction(() => window.__fp && window.__central, null, { timeout: 10000 });
@@ -95,7 +95,8 @@ async function servir(c) {
     await p.click('#anSectores [data-s="s-L2"]'); await sleep(150);
     ok(await lineas() === 6, "25d dos sectores × tres parámetros = 6 líneas: color por sector, trazo por parámetro (" + await lineas() + ")");
     ok(/L1/.test(await p.textContent(".an-ley")) && /L2/.test(await p.textContent(".an-ley")) && /NO3/.test(await p.textContent(".an-ley")), "25e la leyenda dice qué color es cada sector y qué trazo cada parámetro");
-    ok(await p.$$eval("#cePanel .fuera", (x) => x.length) === 1 && /fuera de la escala del laboratorio/.test(await panelTxt()), "25f el «>20» no va en la línea, pero se marca ▲ arriba y se explica");
+    ok(await p.$$eval("#cePanel .fuera", (x) => x.map((e) => e.textContent.replace(/(>20).*/, "$1")).join()) === "NO3 >20" && /fuera de la escala del laboratorio/.test(await panelTxt()), "25f el «>20» no va en la línea: arriba dice «NO3 >20» con el color del sector, y se explica");
+    if (process.env.FOTO) { await p.fill("#anDesde", "2026-08-01"); await p.dispatchEvent("#anDesde", "change"); await sleep(200); }
     await foto("6_graficos_varios.png");
   }
   await abrir("documentos"); await sleep(400); ok(/informe|Todavía no hay/.test(await panelTxt()), "26 Informes sigue disponible");
