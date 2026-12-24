@@ -57,9 +57,9 @@ window.FPAnalisis = (function () {
       h += "</tr>";
     }
     h += "</tbody></table></div>";
-    // Evolución: varios parámetros y varios sectores (pedido del director 23-12). Un gráfico por parámetro (pH, CE y ppm no
-    // comparten escala), uno debajo del otro con las mismas fechas, y una línea de color por sector. Valores no numéricos
-    // («>20») no se dibujan; el punto hueco sigue marcando el año deducido.
+    // Evolución (pedido del director 24-12): TODO en un solo gráfico, con un eje por escala (pH, dS/m, ppm…), y fechas a elegir.
+    // Color = sector; trazo y forma del punto = parámetro. Valores no numéricos («>20») no van en la línea pero se marcan ▲ arriba;
+    // el punto hueco sigue marcando el año deducido y el rojo, el valor dudoso.
     const todas = P.filas.filter((f) => f.clase === clase);
     const secs = [...new Set(todas.map((f) => f.lugar_id))].map((id) => ({ id, cod: (P.lug[id] || {}).nivel === "sector" ? P.lug[id].codigo : "Predio" })).sort((a, b) => numSector(a.cod) - numSector(b.cod));
     const paramsT = ORDEN.filter((k) => todas.some((f) => typeof f.par[k] === "number")).concat([...new Set(todas.flatMap((f) => Object.keys(f.par).filter((k) => typeof f.par[k] === "number")))].filter((k) => !ORDEN.includes(k)).sort());
@@ -69,47 +69,83 @@ window.FPAnalisis = (function () {
     let selP = (estado.params || (estado.param ? [estado.param] : [])).filter((k) => paramsT.includes(k));
     if (!selP.length && paramsT.length) selP = [paramsT[0]];
     const color = (id) => secs.findIndex((x) => x.id === id) % 8;
-    h += `<h3>Evolución</h3><p class="note">Toque varios parámetros y varios sectores para compararlos.</p>`;
+    // fechas: desde / hasta (vacío = sin límite) y atajos
+    const fechasT = todas.map((f) => f.fecha).sort(), fMin = fechasT[0] || "", fMax = fechasT[fechasT.length - 1] || "";
+    const desde = estado.desde || "", hasta = estado.hasta || "", hoy = new Date().toISOString().slice(0, 10);
+    const atras = (meses) => { const d = new Date(); d.setMonth(d.getMonth() - meses); return d.toISOString().slice(0, 10); };
+    const atajos = [["todo", "Todo", "", ""], ["12", "Último año", atras(12), ""], ["6", "6 meses", atras(6), ""]];
+    const enRango = (x) => (!desde || x >= desde) && (!hasta || x <= hasta);
+    h += `<h3>Evolución</h3><p class="note">Toque parámetros y sectores para verlos juntos. Cada escala tiene su eje.</p>`;
     h += `<div class="chips" id="anParams" data-sel="${esc(selP.join(","))}">${paramsT.map((k) => `<button class="chip" data-p="${esc(k)}" aria-pressed="${selP.includes(k)}">${esc(nombre(k))}</button>`).join("")}</div>`;
     h += `<div class="chips" id="anSectores" data-sel="${esc(selS.join(","))}">${secs.map((x) => `<button class="chip sc${color(x.id)}" data-s="${esc(x.id)}" aria-pressed="${selS.includes(x.id)}"><i class="sw"></i>${esc(x.cod)}</button>`).join("")}</div>`;
-    const serie = (id, k) => todas.filter((f) => f.lugar_id === id && typeof f.par[k] === "number").map((f) => ({ x: f.fecha, y: f.par[k], ded: !f.anioConfirmado, dud: f.dudosos.has(k) })).sort((a, b) => a.x.localeCompare(b.x));
-    const todasX = selP.flatMap((k) => selS.flatMap((id) => serie(id, k).map((p) => Date.parse(p.x))));
-    const rango = todasX.length ? [Math.min(...todasX), Math.max(...todasX)] : null;
-    for (const k of selP) h += grafico(selS.map((id) => ({ cod: (secs.find((x) => x.id === id) || {}).cod, c: color(id), pts: serie(id, k) })), nombre(k), unidadT(k), rango);
+    h += `<div class="an-fechas" id="anFechas" data-desde="${esc(desde)}" data-hasta="${esc(hasta)}"><div class="chips">${atajos.map(([id, t, d, a]) => `<button class="chip" data-r="${id}" data-d="${d}" data-a="${a}" aria-pressed="${desde === d && hasta === a}">${t}</button>`).join("")}</div>` +
+      `<label>Desde <input type="date" id="anDesde" value="${esc(desde)}" min="${esc(fMin)}" max="${esc(fMax || hoy)}"></label>` +
+      `<label>Hasta <input type="date" id="anHasta" value="${esc(hasta)}" min="${esc(fMin)}" max="${esc(hoy)}"></label></div>`;
+    const serie = (id, k) => todas.filter((f) => f.lugar_id === id && typeof f.par[k] === "number" && enRango(f.fecha)).map((f) => ({ x: f.fecha, y: f.par[k], ded: !f.anioConfirmado, dud: f.dudosos.has(k) })).sort((a, b) => a.x.localeCompare(b.x));
+    const fuera = (id, k) => todas.filter((f) => f.lugar_id === id && f.par[k] != null && typeof f.par[k] !== "number" && enRango(f.fecha)).map((f) => ({ x: f.fecha, v: String(f.par[k]) }));
+    const series = [];
+    selP.forEach((k, pi) => selS.forEach((id) => series.push({ k, pi, nom: nombre(k), uni: unidadT(k), cod: (secs.find((x) => x.id === id) || {}).cod, c: color(id), pts: serie(id, k), fuera: fuera(id, k) })));
+    h += grafico(series, selP.map((k, pi) => ({ k, pi, nom: nombre(k), uni: unidadT(k) })), selS.map((id) => ({ cod: (secs.find((x) => x.id === id) || {}).cod, c: color(id) })), desde, hasta);
     return h;
   }
 
-  /* Un gráfico por parámetro: fecha en x (mismo rango para todos), valor en y; una línea por sector.
-     Puntos huecos = año deducido, rojos = dudoso. */
-  function grafico(series, nom, uni, rango) {
-    const conDatos = series.filter((s) => s.pts.length);
-    const titulo = `<p class="graf-tit"><b>${esc(nom)}</b>${uni && uni !== "pH" ? " <small>" + esc(uni) + "</small>" : ""}</p>`;
-    if (!conDatos.length) return titulo + `<p class="note">Sin valores de ${esc(nom)} en los sectores elegidos.</p>`;
-    const W = 340, H = 150, L = 40, R = 10, T = 10, B = 24;
-    let [x0, x1] = rango; if (x0 === x1) { x0 -= 864e5 * 15; x1 += 864e5 * 15; }
-    const ys = conDatos.flatMap((s) => s.pts.map((p) => p.y)); let y0 = Math.min(...ys), y1 = Math.max(...ys); if (y0 === y1) { y0 -= 1; y1 += 1; }
-    const X = (t) => L + ((t - x0) / (x1 - x0)) * (W - L - R), Y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
-    const dib = conDatos.map((s) => { const xs = s.pts.map((p) => Date.parse(p.x));
-      return `<g class="sc${s.c}"><path d="${s.pts.map((p, i) => `${i ? "L" : "M"}${X(xs[i]).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ")}" class="ln"/>` +
-        s.pts.map((p, i) => `<circle cx="${X(xs[i]).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="3.5" class="${p.dud ? "pt-dud" : p.ded ? "pt-ded" : "pt"}"><title>${esc(s.cod)} · ${esc(fechaCorta(p.x))}${p.ded ? " (año deducido)" : ""}: ${num(p.y)} ${esc(uni)}${p.dud ? " — dudoso" : ""}</title></circle>`).join("") + "</g>"; }).join("");
-    const f0 = new Date(x0).toISOString().slice(0, 10), f1 = new Date(x1).toISOString().slice(0, 10);
-    const n = conDatos.reduce((a, s) => a + s.pts.length, 0);
-    if (n === 1) return titulo + `<p class="note">Hay un solo análisis de ${esc(nom)} en ${esc(conDatos[0].cod)} (${esc(fechaCorta(conDatos[0].pts[0].x))}: ${num(conDatos[0].pts[0].y)} ${esc(uni)}): no hay evolución que dibujar.</p>`;
-    const solos = series.filter((s) => !s.pts.length).map((s) => s.cod);
-    return titulo + `<svg class="graf-an" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución de ${esc(nom)} en ${esc(conDatos.map((s) => s.cod).join(", "))}">
-      <line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" class="eje"/><line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" class="eje"/>
-      <text x="${L - 4}" y="${Y(y1) + 4}" text-anchor="end">${num(y1)}</text><text x="${L - 4}" y="${Y(y0) + 4}" text-anchor="end">${num(y0)}</text>
-      <text x="${L}" y="${H - 6}">${esc(fechaCorta(f0))}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${esc(fechaCorta(f1))}</text>
-      ${dib}</svg><p class="note">${esc(nom)}${uni && uni !== "pH" ? " (" + esc(uni) + ")" : ""} · ${n} análisis${solos.length ? " · sin datos en " + esc(solos.join(", ")) : ""}. Punto hueco = año deducido; rojo = valor dudoso.</p>`;
+  const TRAZOS = ["", "7 4", "2 3", "10 3 2 3"];
+  function marca(forma, x, y, cls, titulo) {
+    const t = titulo ? `<title>${titulo}</title>` : "";
+    if (forma === 1) return `<rect x="${(x - 3.5).toFixed(1)}" y="${(y - 3.5).toFixed(1)}" width="7" height="7" class="${cls}">${t}</rect>`;
+    if (forma === 2) return `<path d="M${x.toFixed(1)},${(y - 4.5).toFixed(1)} L${(x + 4.5).toFixed(1)},${(y + 3.5).toFixed(1)} L${(x - 4.5).toFixed(1)},${(y + 3.5).toFixed(1)} Z" class="${cls}">${t}</path>`;
+    if (forma === 3) return `<path d="M${x.toFixed(1)},${(y - 4.5).toFixed(1)} L${(x + 4.5).toFixed(1)},${y.toFixed(1)} L${x.toFixed(1)},${(y + 4.5).toFixed(1)} L${(x - 4.5).toFixed(1)},${y.toFixed(1)} Z" class="${cls}">${t}</path>`;
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.8" class="${cls}">${t}</circle>`;
+  }
+
+  /* Un solo gráfico: fecha en x; un eje y por unidad (el primero a la izquierda, los demás a la derecha). */
+  function grafico(series, params, sectores, desde, hasta) {
+    const conDatos = series.filter((s) => s.pts.length), fueraT = series.flatMap((s) => s.fuera.map((f) => Object.assign({ s }, f)));
+    if (!conDatos.length && !fueraT.length) return `<p class="note">Sin valores ${desde || hasta ? "en esas fechas " : ""}para lo elegido.</p>`;
+    // ejes: uno por unidad (pH no tiene unidad: su propio eje)
+    const ejes = []; for (const p of params) { const u = p.uni && p.uni !== "pH" ? p.uni : p.nom; let e = ejes.find((x) => x.u === u); if (!e) ejes.push(e = { u, ps: [] }); e.ps.push(p); p.eje = ejes.indexOf(e); }
+    for (const e of ejes) { const ys = conDatos.filter((s) => e.ps.some((p) => p.k === s.k)).flatMap((s) => s.pts.map((q) => q.y));
+      let a = ys.length ? Math.min(...ys) : 0, b = ys.length ? Math.max(...ys) : 1; if (a === b) { a -= Math.abs(a) * 0.1 || 1; b += Math.abs(b) * 0.1 || 1; }
+      const m = (b - a) * 0.08; e.y0 = a - m; e.y1 = b + m; }
+    const ANCHO_EJE = 38, W = 360, H = 260, L = 40, R = 10 + ANCHO_EJE * (ejes.length - 1), T = 30, B = 26;
+    const xsT = conDatos.flatMap((s) => s.pts.map((p) => Date.parse(p.x))).concat(fueraT.map((f) => Date.parse(f.x)));
+    let x0 = desde ? Date.parse(desde) : Math.min(...xsT), x1 = hasta ? Date.parse(hasta) : Math.max(...xsT);
+    if (!desde && !hasta && x0 === x1) { x0 -= 864e5 * 15; x1 += 864e5 * 15; } else if (x0 >= x1) x1 = x0 + 864e5;
+    const X = (t) => L + ((t - x0) / (x1 - x0)) * (W - L - R);
+    const Y = (e, v) => T + (1 - (v - e.y0) / (e.y1 - e.y0)) * (H - T - B);
+    let g = `<line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" class="eje"/>`;
+    ejes.forEach((e, i) => { const x = i === 0 ? L : W - R + ANCHO_EJE * (i - 1), izq = i === 0, an = izq ? "end" : "start", dx = izq ? -4 : 4;
+      g += `<line x1="${x}" y1="${T}" x2="${x}" y2="${H - B}" class="eje"/>`;
+      for (const v of [e.y0 + (e.y1 - e.y0) * 0.08 / 1.16, (e.y0 + e.y1) / 2, e.y1 - (e.y1 - e.y0) * 0.08 / 1.16]) { const y = Y(e, v);
+        g += `<line x1="${x}" y1="${y.toFixed(1)}" x2="${x + (izq ? -3 : 3)}" y2="${y.toFixed(1)}" class="eje"/><text x="${x + dx}" y="${(y + 3.5).toFixed(1)}" text-anchor="${an}">${num(+v.toPrecision(3))}</text>`;
+        if (izq) g += `<line x1="${L}" y1="${y.toFixed(1)}" x2="${W - R}" y2="${y.toFixed(1)}" class="rej"/>`; }
+      g += `<text x="${x}" y="${T - 16}" text-anchor="${izq ? "start" : "middle"}" class="eje-tit">${esc(e.u)}</text>`; });
+    const fx = [x0, (x0 + x1) / 2, x1].map((t) => new Date(t).toISOString().slice(0, 10));
+    g += `<text x="${L}" y="${H - 8}">${esc(fechaCorta(fx[0]))}</text><text x="${((L + W - R) / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle">${esc(fechaCorta(fx[1]))}</text><text x="${W - R}" y="${H - 8}" text-anchor="end">${esc(fechaCorta(fx[2]))}</text>`;
+    for (const s of conDatos) { const e = ejes[params.find((p) => p.k === s.k).eje], xs = s.pts.map((p) => Date.parse(p.x)), forma = s.pi % 4;
+      g += `<g class="sc${s.c}"><path d="${s.pts.map((p, i) => `${i ? "L" : "M"}${X(xs[i]).toFixed(1)},${Y(e, p.y).toFixed(1)}`).join(" ")}" class="ln"${TRAZOS[forma] ? ` stroke-dasharray="${TRAZOS[forma]}"` : ""}/>` +
+        s.pts.map((p, i) => marca(forma, X(xs[i]), Y(e, p.y), p.dud ? "pt-dud" : p.ded ? "pt-ded" : "pt", `${esc(s.cod)} · ${esc(s.nom)} · ${esc(fechaCorta(p.x))}${p.ded ? " (año deducido)" : ""}: ${num(p.y)} ${esc(s.uni)}${p.dud ? " — dudoso" : ""}`)).join("") + "</g>"; }
+    for (const f of fueraT) g += `<g class="sc${f.s.c}"><text x="${X(Date.parse(f.x)).toFixed(1)}" y="${T - 3}" text-anchor="middle" class="fuera">▲<title>${esc(f.s.cod)} · ${esc(f.s.nom)} · ${esc(fechaCorta(f.x))}: ${esc(f.v)} (fuera de la escala del laboratorio)</title></text></g>`;
+    const n = conDatos.reduce((a, s) => a + s.pts.length, 0), solos = series.filter((s) => !s.pts.length && !s.fuera.length).map((s) => s.cod + " " + s.nom);
+    const muestra = (pi) => `<svg class="ley" viewBox="0 0 30 12" width="30" height="12"><line x1="1" y1="6" x2="29" y2="6"${TRAZOS[pi % 4] ? ` stroke-dasharray="${TRAZOS[pi % 4]}"` : ""}/>${marca(pi % 4, 15, 6, "pt")}</svg>`;
+    const lado = (i) => (i === 0 ? "eje izquierdo" : ejes.length === 2 ? "eje derecho" : `eje derecho ${i}`);
+    const leyenda = `<div class="an-ley">${params.map((p) => `<span>${muestra(p.pi)} ${esc(p.nom)}${p.uni && p.uni !== "pH" ? " <small>" + esc(p.uni) + "</small>" : ""} <small class="note">(${lado(p.eje)})</small></span>`).join("")}` +
+      `${sectores.map((x) => `<span class="sc${x.c}"><i class="sw"></i>${esc(x.cod)}</span>`).join("")}</div>`;
+    return `<svg class="graf-an" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución de ${esc(params.map((p) => p.nom).join(", "))} en ${esc(sectores.map((x) => x.cod).join(", "))}">${g}</svg>` + leyenda +
+      `<p class="note">${n} valor(es)${n === 1 ? " — hay un solo análisis: no hay evolución que dibujar" : ""}${fueraT.length ? ` · ▲ arriba = ${fueraT.length} valor(es) fuera de la escala del laboratorio (p. ej. «${esc(fueraT[0].v)}»), sin línea` : ""}${solos.length ? " · sin datos: " + esc(solos.join(", ")) : ""}. Punto hueco = año deducido; rojo = valor dudoso.</p>`;
   }
 
   /* Conecta los botones del panel; cambiar devuelve el nuevo estado a quien llama. */
   function conectar(el, estado, cambiar) {
     const alternar = (lista, v) => (lista.includes(v) ? (lista.length > 1 ? lista.filter((x) => x !== v) : lista) : lista.concat(v));
     const sel = (id) => { const c = el.querySelector(id); return c && c.dataset.sel ? c.dataset.sel.split(",") : []; };
-    const c = el.querySelector("#anClases"); if (c) c.onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) cambiar(Object.assign({}, estado, { clase: b.dataset.c, params: null })); };
+    const c = el.querySelector("#anClases"); if (c) c.onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) cambiar(Object.assign({}, estado, { clase: b.dataset.c, params: null, desde: "", hasta: "" })); };
     const p = el.querySelector("#anParams"); if (p) p.onclick = (e) => { const b = e.target.closest("[data-p]"); if (b) cambiar(Object.assign({}, estado, { params: alternar(sel("#anParams"), b.dataset.p), sectores: sel("#anSectores") })); };
     const s = el.querySelector("#anSectores"); if (s) s.onclick = (e) => { const b = e.target.closest("[data-s]"); if (b) cambiar(Object.assign({}, estado, { params: sel("#anParams"), sectores: alternar(sel("#anSectores"), b.dataset.s) })); };
+    const base = () => ({ params: sel("#anParams"), sectores: sel("#anSectores") });
+    const f = el.querySelector("#anFechas"); if (f) {
+      f.onclick = (e) => { const b = e.target.closest("[data-r]"); if (b) cambiar(Object.assign({}, estado, base(), { desde: b.dataset.d, hasta: b.dataset.a })); };
+      f.onchange = (e) => { if (e.target.id === "anDesde" || e.target.id === "anHasta") cambiar(Object.assign({}, estado, base(), { desde: f.querySelector("#anDesde").value, hasta: f.querySelector("#anHasta").value })); }; }
   }
   return { preparar, html, conectar };
 })();

@@ -4,7 +4,7 @@
    llevan su usuario en la clave, se borran al salir, y en este teléfono no puede entrar otra persona sin borrar sus datos.
    El predio y el sector son los mismos elegidos arriba para la captura (una sola elección). */
 (function () {
-  const VERSION = "central 2026.12.23-u14";
+  const VERSION = "central 2026.12.24-u15";
   const API = FPSesion.API_BASE, CLAVE = FPSesion.CLAVE_PUBLICA; // clave publicable del proyecto (no secreta)
   const $ = (id) => document.getElementById(id);
   const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -310,7 +310,7 @@
       let P = analisisCache[c.predio];
       if (!P) { const { datos, en } = await rpc("app_analisis", { p_predio: c.predio }); P = analisisCache[c.predio] = FPAnalisis.preparar(datos); if (P) P.en = en; }
       if (panel !== "analisis" || !$("cePanel")) return;
-      const pintar = () => { el.innerHTML = aviso(P && P.en) + FPAnalisis.html(P, Object.assign({ lugar: c.lugar }, estadoAn)); FPAnalisis.conectar(el, estadoAn, (n) => { estadoAn = { clase: n.clase, params: n.params, sectores: n.sectores }; pintar(); }); };
+      const pintar = () => { el.innerHTML = aviso(P && P.en) + FPAnalisis.html(P, Object.assign({ lugar: c.lugar }, estadoAn)); FPAnalisis.conectar(el, estadoAn, (n) => { estadoAn = { clase: n.clase, params: n.params, sectores: n.sectores, desde: n.desde, hasta: n.hasta }; pintar(); }); };
       pintar();
     } catch (e) { falla(el, e); }
   }

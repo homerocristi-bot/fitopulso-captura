@@ -88,13 +88,14 @@ async function servir(c) {
   await abrir("analisis"); ok(await p.$("#cePanel") !== null, "25 Análisis sigue disponible");
   if (FX.app_analisis) { // pedido del director 23-12: varios parámetros y varios sectores en el gráfico
     await p.waitForSelector("#anSectores", { timeout: 5000 }).catch(() => {});
-    const graf = () => p.$$eval("#cePanel svg.graf-an", (x) => x.length), lineas = () => p.$$eval("#cePanel svg.graf-an:first-of-type g[class^=sc]", (x) => x.length);
+    const graf = () => p.$$eval("#cePanel svg.graf-an", (x) => x.length), lineas = () => p.$$eval("#cePanel svg.graf-an g[class^=sc] path.ln", (x) => x.length), ejes = () => p.$$eval("#cePanel .eje-tit", (x) => x.map((t) => t.textContent).join("|"));
     ok(await graf() === 1, "25b el gráfico parte con un parámetro");
-    await p.click('#anParams [data-p]:not([aria-pressed="true"])'); await sleep(150);
-    ok(await graf() === 2, "25c al marcar otro parámetro aparece un segundo gráfico, con las mismas fechas");
-    for (const id of await p.$$eval('#anSectores [data-s]:not([aria-pressed="true"])', (x) => x.map((e) => e.dataset.s))) { await p.click(`#anSectores [data-s="${id}"]`); await sleep(120); }
-    ok(await p.$$eval('#anSectores [aria-pressed="true"]', (x) => x.length) >= 3 && await lineas() >= 3, "25d con varios sectores marcados se ve una línea de color por sector (" + await lineas() + ")");
-    ok(/L1/.test(await p.textContent("#cePanel")) && /L2/.test(await p.textContent("#cePanel")), "25e la leyenda dice qué color es cada sector");
+    for (const k of ["ce", "no3"]) { await p.click(`#anParams [data-p="${k}"]`); await sleep(150); }
+    ok(await graf() === 1 && await ejes() === "pH|dS/m|ppm", "25c tres parámetros de escalas distintas en UN gráfico, cada uno con su eje (" + await ejes() + ")");
+    await p.click('#anSectores [data-s="s-L2"]'); await sleep(150);
+    ok(await lineas() === 6, "25d dos sectores × tres parámetros = 6 líneas: color por sector, trazo por parámetro (" + await lineas() + ")");
+    ok(/L1/.test(await p.textContent(".an-ley")) && /L2/.test(await p.textContent(".an-ley")) && /NO3/.test(await p.textContent(".an-ley")), "25e la leyenda dice qué color es cada sector y qué trazo cada parámetro");
+    ok(await p.$$eval("#cePanel .fuera", (x) => x.length) === 1 && /fuera de la escala del laboratorio/.test(await panelTxt()), "25f el «>20» no va en la línea, pero se marca ▲ arriba y se explica");
     await foto("6_graficos_varios.png");
   }
   await abrir("documentos"); await sleep(400); ok(/informe|Todavía no hay/.test(await panelTxt()), "26 Informes sigue disponible");

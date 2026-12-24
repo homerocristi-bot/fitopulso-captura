@@ -1140,6 +1140,31 @@
     "lugar_id": "s-L4",
     "evidencias": [],
     "anio_confirmado": true
+   },
+   {
+    "id": "b4",
+    "autor": "asesor",
+    "datos": {
+     "clase": "suelo",
+     "parametros": {
+      "NO3": {
+       "valor": ">20",
+       "unidad": "ppm"
+      }
+     },
+     "muestreado_en": "2026-11-05"
+    },
+    "fecha": "2026-11-05",
+    "texto": "suelo",
+    "dudoso": null,
+    "huella": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+    "org_id": "o-prueba",
+    "origen": "instrumento",
+    "corrige": null,
+    "hecho_en": "2026-11-05T12:00:00+00:00",
+    "lugar_id": "s-L2",
+    "evidencias": [],
+    "anio_confirmado": true
    }
   ],
   "extraido_en": "2026-12-23T23:20:44.480595+00:00"

@@ -48,9 +48,13 @@ const cab = (p) => p.$$eval(".tabla-an thead th", (t) => t.map((c) => c.childNod
   await p.click('#anParams [data-p="no3"]'); await sleep(100);
   if (process.env.FOTO) { await p.setViewportSize({ width: 400, height: 1100 }); await (await p.$("#ce-ficha")).screenshot({ path: process.env.FOTO }); }
   const etiquetas = await p.$$eval(".graf-an", (x) => x.map((s) => s.getAttribute("aria-label")).join(" | "));
-  ok((await p.$$(".graf-an")).length === 2 && /pH/.test(etiquetas) && /NO3/.test(etiquetas) && /NO3 \(ppm\) · 3 análisis/.test(await p.textContent("#cePanel")), "13 se pueden marcar varios parámetros: un gráfico por parámetro, uno debajo del otro (" + etiquetas + ")");
+  const ejes = await p.$$eval(".graf-an .eje-tit", (x) => x.map((t) => t.textContent));
+  ok((await p.$$(".graf-an")).length === 1 && /pH, NO3/.test(etiquetas) && ejes.join("|") === "pH|ppm" && /NO3 ppm \(eje derecho\)/.test(await p.textContent(".an-ley")), "13 varios parámetros en UN gráfico, con un eje por escala: pH a la izquierda, ppm a la derecha (" + ejes.join(", ") + ")");
+  await p.fill("#anDesde", "2026-01-01"); await p.dispatchEvent("#anDesde", "change"); await sleep(150);
+  ok(await p.$$eval(".graf-an circle", (c) => c.length) === 2 && await p.inputValue("#anDesde") === "2026-01-01", "13b se eligen las fechas: desde 2026 quedan 2 puntos de pH (y no el de oct-2025)");
+  await p.click('#anFechas [data-r="todo"]'); await sleep(150); ok(await p.$$eval(".graf-an circle", (c) => c.length) === 3 && await p.inputValue("#anDesde") === "", "13d «Todo» vuelve a mostrar todas las fechas");
   // varios sectores a la vez: se prueba en ficha-botones.cjs (estos datos tienen suelo solo en S1)
-  await p.click('#anParams [data-p="no3"]'); await sleep(100); ok((await p.$$(".graf-an")).length === 1, "13c tocar de nuevo un parámetro lo quita del gráfico");
+  await p.click('#anParams [data-p="no3"]'); await sleep(100); ok(await p.$$eval(".graf-an .eje-tit", (x) => x.length) === 1, "13c tocar de nuevo un parámetro lo quita del gráfico (y su eje)");
   // S2: valor dudoso
   await p.click('#ceLugares [data-l="s2"]'); await esperar(p, "Savia");
   const dud = await p.$eval(".tabla-an td.dud", (c) => c.textContent).catch(() => "");
