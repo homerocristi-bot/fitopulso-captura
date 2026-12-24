@@ -43,6 +43,9 @@ jobs:
           grep -m1 'const VERSION' "$RUNNER_TEMP/anterior/app.js"
       - name: Reglas de tomate con dictados reales transcritos
         run: node pruebas/casos-reales.cjs
+      - name: Formatos con que el teléfono copia los mensajes de WhatsApp
+        if: success() || failure()   # cada prueba corre aunque falle una anterior
+        run: node pruebas/formato-copiado.cjs
       - name: Jornada (sin predio por defecto, aviso de GPS, pantalla de la jornada)
         run: node pruebas/jornada.cjs "$RUNNER_TEMP/jornada"
       - name: Franja del predio arriba y botón Guardar fijo abajo

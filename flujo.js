@@ -10,9 +10,10 @@ window.FPFlujo = (function () {
   const dm = (f) => { const m = String(f || "").match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
 
   /* ---------- el texto compartido ----------
-     WhatsApp copia varios mensajes con «[hora, fecha] Nombre: …» (o fecha primero, a veces sin año). Un mensaje solo viene sin nombre. */
-  const RE_HORA = /^\[(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?\.?\s*(?:m\.?)?,\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\]\s*([^:]+?):\s?(.*)$/i;
-  const RE_FECHA = /^\[(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?,\s*(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?\.?\s*(?:m\.?)?\]\s*([^:]+?):\s?(.*)$/i;
+     WhatsApp copia varios mensajes con «[hora, fecha] Nombre: …» (o fecha primero, a veces sin año). Un mensaje solo viene sin nombre.
+     El P30 del director los copia como «[22-12 08:33] Nombre: …»: con guion, sin coma y sin año. */
+  const RE_HORA = /^\[(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?\.?\s*(?:m\.?)?(?:,\s*|\s+)(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?\]\s*([^:]+?):\s?(.*)$/i;
+  const RE_FECHA = /^\[(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?(?:,\s*|\s+)(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?\.?\s*(?:m\.?)?\]\s*([^:]+?):\s?(.*)$/i;
   function leer(texto, leerChat, ahora = new Date()) {
     const out = []; let sinCabecera = false;
     for (const l0 of String(texto || "").replace(/\r/g, "").split("\n")) {
