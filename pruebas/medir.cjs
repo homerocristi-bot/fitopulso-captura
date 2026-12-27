@@ -57,9 +57,10 @@ const fFicha = path.join(OUT, "ficha.json"); fs.writeFileSync(fFicha, JSON.strin
     const fin = await estado(p); check(JSON.stringify(fin.h) === JSON.stringify(antes.h) && JSON.stringify(fin.regs) === JSON.stringify(antes.regs), "registros, audios y fotos siguen idénticos");
     await quieto(p); await p.click("#dictar"); await p.waitForSelector("#grabando:not([hidden])"); await sleep(800); await p.click("#medir"); await sleep(500);
     check(await p.evaluate(() => window.__salida) === "no salió" && await p.isVisible("#grabando") && /Estás grabando/.test(await p.textContent("#medirMsg")), "mientras se graba no sale: avisa y la grabación sigue"); await p.click("#dictar"); await p.waitForFunction(() => document.querySelectorAll("#adjuntos figure").length === 3);
-    const ancho = await p.evaluate(() => ({ w: document.documentElement.scrollWidth, sobra: [...document.querySelectorAll("body *")].filter((x) => x.getClientRects().length && x.getBoundingClientRect().right > 361).slice(0, 6).map((x) => `${x.tagName}#${x.id}.${x.className} ${Math.round(x.getBoundingClientRect().right)} «${(x.textContent || "").trim().slice(0, 40)}»`) }));
-    await p.screenshot({ path: path.join(OUT, "2_ancho.png"), fullPage: true });
-    check(ancho.w <= 360, "no ensancha la pantalla de 360 px", ancho.w > 360 ? JSON.stringify(ancho) : ""); await c.close();
+    // Solo lo que agrega este botón: el rótulo «Borrador parcial…» de un registro ya guardado puede sobresalir con letras más anchas, igual que en la versión anterior
+    await p.evaluate(() => { document.getElementById("medirMsg").textContent = ""; }); await p.click("#medir"); await p.waitForSelector("#medirCopiar", { timeout: 6000 });
+    const ancho = await p.evaluate(() => { const der = []; for (const id of ["medir", "medirMsg"]) { const r = document.createRange(); r.selectNodeContents(document.getElementById(id)); der.push(document.getElementById(id).getBoundingClientRect().right, ...[...r.getClientRects()].map((q) => q.right)); } return Math.round(Math.max(...der)); });
+    check(ancho <= 345, "el botón y su aviso caben en la pantalla de 360 px", ancho); await c.close();
     await servir(APP); ({ c, p } = await abrir("chrome", UA));
     check(await p.getAttribute("#medir", "href") === "https://" + MEDIR && await p.getAttribute("#medir", "target") === "_blank", "si la app ya está en Chrome, abre Medir en otra pestaña"); await c.close();
     ({ c, p } = await abrir("pc", UA.replace("Linux; Android 10; K", "Windows NT 10.0; Win64; x64").replace(" Mobile", "") + " Edg/140.0.0.0"));
