@@ -25,13 +25,14 @@ textarea{min-height:90px;resize:vertical}
 .chip[aria-pressed=true]{border:2px solid var(--leaf);background:var(--leafbg)}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .rowbig{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-button.b,label.b{font:inherit;font-size:16px;font-weight:600;min-height:46px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+button.b,label.b,#medir{font:inherit;font-size:16px;font-weight:600;min-height:46px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+#medir{text-decoration:none}
 .big{min-height:72px!important;font-size:19px!important}
 button.p,label.p{background:var(--leaf);color:var(--bg);border-color:var(--leaf)}
 button.danger{color:var(--bad);border-color:var(--bad)}
 #dictar[aria-pressed=true]{background:var(--bad);border-color:var(--bad);color:#fff}
 button.b:disabled{opacity:.45;cursor:not-allowed}
-button.b:focus-visible,label.b:focus-within,.chip:focus-visible{outline:3px solid var(--leaf);outline-offset:2px}
+button.b:focus-visible,#medir:focus-visible,label.b:focus-within,.chip:focus-visible{outline:3px solid var(--leaf);outline-offset:2px}
 input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .recbox{border:2px solid var(--bad);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
 .recrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}

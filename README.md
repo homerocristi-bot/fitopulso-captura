@@ -51,6 +51,7 @@ python3 -m http.server 8080          # servir la app
 node pruebas/e2e.cjs                 # prueba de extremo a extremo (Playwright + Chromium, micrófono y cámara simulados)
 node pruebas/d2.cjs <dir-version-anterior> [salida]   # ficha, contexto por archivo y actualización sin perder datos
 node pruebas/toque.cjs <dir-version-anterior> [salida]  # evento de un toque, anulación, sin GPS/señal, respaldo y recuperación
+node pruebas/medir.cjs <dir-version-anterior> [salida]  # botón «Medir con FitoPocket» (abre Chrome) y actualización con capturas pendientes
 node pruebas/transito.cjs [salida]   # respaldo automático cifrado con clave y tránsito de prueba
 node pruebas/casos-reales.cjs        # reglas de tomate con los dictados reales transcritos (sin audio ni foto)
 node pruebas/franja.cjs [salida]     # franja fija con predio y sector arriba, botón fijo «Guardar en el teléfono» abajo

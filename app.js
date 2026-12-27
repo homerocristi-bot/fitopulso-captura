@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.24-u16";
+const VERSION = "2026.12.27-u17";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -1519,6 +1519,30 @@ addEventListener("popstate", cerrarVisor);
   $("vCaja").addEventListener("touchstart", (e) => { if (e.touches.length === 2) { d0 = dist(e.touches); z0 = visor.z; } }, { passive: true });
   $("vCaja").addEventListener("touchmove", (e) => { if (e.touches.length === 2 && d0) { e.preventDefault(); visorAjustar(z0 * dist(e.touches) / d0); } }, { passive: false });
   $("vCaja").addEventListener("touchend", (e) => { if (e.touches.length < 2) d0 = 0; }); })();
+
+/* ================= Medir (FitoPocket) ================= */
+/* Medir es otra app y vive en Chrome: ahí están su Bluetooth, sus fichas y sus mediciones. Desde Edge se le pide a Android que la abra en
+   Chrome («intent»). Si no se puede, se vuelve a esta app con un aviso; nunca se abre Medir en este navegador, donde estaría vacío. */
+const MEDIR = "https://homerocristi-bot.github.io/fitopulso-piloto-bd2/medir/?terreno";
+const ANDROID = /Android/.test(navigator.userAgent);
+const medirNo = (t) => { $("medirMsg").innerHTML = `${t} Abre Chrome tú y escribe esta dirección: <b>${esc(MEDIR.replace("https://", ""))}</b> <button type="button" class="b" id="medirCopiar">Copiar dirección</button>`;
+  $("medirCopiar").onclick = async () => { try { await navigator.clipboard.writeText(MEDIR); $("medirCopiar").textContent = "Copiada"; } catch (e) { $("medirCopiar").textContent = "No se pudo copiar"; } }; };
+if (ANDROID && NAV === "chrome") { $("medir").href = MEDIR; $("medir").target = "_blank"; $("medir").rel = "noopener"; }
+else if (ANDROID) $("medir").href = MEDIR.replace("https:", "intent:") + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(location.origin + location.pathname + "?medir=no") + ";end";
+$("medir").addEventListener("click", async (e) => {
+  if (state.rec) { e.preventDefault(); $("medirMsg").textContent = "Estás grabando. Termina el dictado y vuelve a tocar este botón."; return; }
+  if (!ANDROID) { e.preventDefault(); medirNo("Medir se usa en el teléfono, con Chrome."); return; }
+  if (NAV === "chrome") { persistirCaptura(); return; }
+  e.preventDefault(); clearTimeout(tTexto); // primero queda a salvo lo que está sin guardar; recién entonces se sale
+  if (!(await Promise.race([persistirCaptura().then(() => true), new Promise((ok) => setTimeout(ok, 3000, false))]))) { $("medirMsg").textContent = "El teléfono todavía está guardando lo pendiente. Vuelve a tocar en unos segundos."; return; }
+  if (state.rec) return;
+  $("medirMsg").textContent = "Abriendo Medir en Chrome…";
+  let salio = false; const ver = () => { if (document.hidden) { salio = true; $("medirMsg").textContent = ""; } };
+  document.addEventListener("visibilitychange", ver);
+  setTimeout(() => { document.removeEventListener("visibilitychange", ver); if (!salio) medirNo("Si el teléfono pregunta, elige Chrome. ¿No se abrió?"); }, 3000);
+  location.href = $("medir").href;
+});
+if (/[?&]medir=no/.test(location.search)) { history.replaceState(null, "", location.pathname); medirNo("No se pudo abrir Chrome desde aquí. No se perdió nada de lo que tenías sin guardar."); $("medir").scrollIntoView({ block: "center" }); }
 
 /* ================= inicio ================= */
 $("ver").textContent = VERSION;

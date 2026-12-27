@@ -75,6 +75,9 @@ jobs:
       - name: Varios sectores para un mismo dictado u observación
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/varios-sectores.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/varios-sectores"
+      - name: Botón «Medir con FitoPocket» (abre Chrome) y actualización con capturas pendientes
+        if: success() || failure()   # cada prueba corre aunque falle una anterior
+        run: node pruebas/medir.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/medir"
       - name: Consultas recibidas (WhatsApp, teléfono, correo) desde teléfono y computador
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/consultas.cjs "$RUNNER_TEMP/consultas"
