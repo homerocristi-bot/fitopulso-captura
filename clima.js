@@ -106,7 +106,7 @@ window.FPClima = (function () {
     if (i < 0 || i + 1 >= LUNAS.length) return null;
     const [q, a] = LUNAS[i], [q2, b] = LUNAS[i + 1], ta = Date.parse(a), tb = Date.parse(b), ang = (q + (ahora - ta) / (tb - ta)) * Math.PI / 2;
     const hoy = diaLocal(ahora), deHoy = diaLocal(tb) === hoy ? q2 : diaLocal(ta) === hoy ? q : null;
-    return { fase: deHoy !== null ? FASE[deHoy] : ENTRE[q], principal: deHoy !== null, iluminada: Math.round(50 * (1 - Math.cos(ang))), proxima: FASE[q2], proxima_en: b };
+    return { fase: deHoy !== null ? FASE[deHoy] : ENTRE[q], principal: deHoy !== null, ang, iluminada: Math.round(50 * (1 - Math.cos(ang))), proxima: FASE[q2], proxima_en: b };
   }
 
   /* Distancia: apogeos (1) y perigeos (0) en hora universal, calculados con PyEphem y cotejados con Astronomy Engine. Los km de hoy salen de los
@@ -119,11 +119,30 @@ window.FPClima = (function () {
     return 385000.56 + TERMINOS.reduce((s, [d, m, l, f, c]) => s + c * E ** Math.abs(m) * Math.cos((d * D + m * M + l * L + f * F) * g), 0) / 1000;
   }
   function distancia(ahora = Date.now()) {
-    const s = APSIDES.find((x) => Date.parse(x[1]) > ahora); if (!s || Date.parse(APSIDES[0][1]) > ahora) return null;
-    return { km: Math.round(kmLuna(ahora) / 1000) * 1000, acerca: s[0] === 0, savia: s[0] === 0 ? "ascendente" : "descendente", proximo: s[0] ? "más lejano" : "más cercano", proximo_en: s[1], proximo_km: Math.round(kmLuna(Date.parse(s[1])) / 1000) * 1000 };
+    const i = APSIDES.findIndex((x) => Date.parse(x[1]) > ahora), s = APSIDES[i], a = APSIDES[i - 1]; if (!s || !a) return null;
+    const miles = (t) => Math.round(kmLuna(t) / 1000) * 1000;
+    return { km: miles(ahora), acerca: s[0] === 0, savia: s[0] === 0 ? "ascendente" : "descendente", proximo: s[0] ? "más lejano" : "más cercano", proximo_en: s[1], proximo_km: miles(Date.parse(s[1])), anterior_en: a[1], anterior_km: miles(Date.parse(a[1])) };
   }
 
   /* ---- pantalla ---- */
+  /* Dibujo de la Luna: forma de hoy como se ve desde Chile (en creciente se ilumina el lado izquierdo; en menguante, el derecho), su lugar entre el
+     punto más cercano y el más lejano, y la savia según el criterio 4D. La Tierra y la Luna no están a escala; la regla de distancia sí es proporcional. */
+  function lunaSvg(L, R) {
+    const c = Math.cos(L.ang), crece = Math.sin(L.ang) > 0, r = 27, cerca = R.acerca ? [R.proximo_en, R.proximo_km] : [R.anterior_en, R.anterior_km], lejos = R.acerca ? [R.anterior_en, R.anterior_km] : [R.proximo_en, R.proximo_km];
+    const x0 = 128, x1 = 292, x = x0 + (x1 - x0) * Math.max(0, Math.min(1, (R.km - cerca[1]) / (lejos[1] - cerca[1]))), y = 78, s = R.acerca ? -1 : 1, dd = (t) => new Date(t).toLocaleDateString("es-CL", { timeZone: TZ, day: "numeric", month: "short" }), baja = R.savia === "descendente";
+    const fx = x + s * (r + 5), estrellas = [[20, 20], [70, 14], [112, 34], [84, 52], [246, 46], [262, 14], [322, 30], [334, 92], [72, 128], [24, 138], [212, 146]], flecha = (px, py) => `<path d="M${px},${py}v${baja ? 13 : -13}m-4,${baja ? -5 : 5}l4,${baja ? 5 : -5}l4,${baja ? -5 : 5}" fill="none" stroke="#ffd27a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+    return `<svg class="luna-dib" viewBox="0 0 344 286" role="img" aria-label="${esc(`Luna ${L.fase}, ${L.iluminada} % iluminada, a unos ${f(R.km)} km y ${R.acerca ? "acercándose" : "alejándose"}. Savia ${R.savia}, según el criterio 4D.`)}">
+      <defs><radialGradient id="lnTierra" cx="35%" cy="30%"><stop offset="0" stop-color="#bfe3ff"/><stop offset=".45" stop-color="#3f86cf"/><stop offset="1" stop-color="#0e2f5c"/></radialGradient><clipPath id="lnCorte"><circle cx="46" cy="${y}" r="31"/></clipPath><clipPath id="lnDisco"><circle r="${r}"/></clipPath></defs>
+      <rect width="344" height="286" rx="14" fill="#070b14"/>${estrellas.map(([a, b], i) => `<circle cx="${a}" cy="${b}" r="${i % 3 ? 0.9 : 1.4}" fill="#cfd8ea"/>`).join("")}
+      <circle cx="46" cy="${y}" r="34" fill="#4d9be6" opacity=".22"/><circle cx="46" cy="${y}" r="31" fill="url(#lnTierra)"/><g clip-path="url(#lnCorte)"><path d="M38,58q12,-6 17,3q-1,9 3,14q-3,11 -8,17q-3,7 -6,13q-5,-9 -4,-19q-8,-11 -2,-28z" fill="#5d9a5a" opacity=".9"/><path d="M14,68q18,-7 30,-2M30,98q20,6 44,-4M44,56q16,-4 26,4" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".6"/></g>
+      <line x1="84" x2="${x - r - 4}" y1="${y}" y2="${y}" stroke="#8fa3c4" stroke-width="1.5" stroke-dasharray="3 4"/>
+      <g transform="translate(${x.toFixed(1)},${y})"><circle r="${r}" fill="#262b36"/><g transform="scale(${crece ? -1 : 1},1)"><path d="M0,${-r}A${r},${r} 0 0 1 0,${r}A${(Math.abs(c) * r).toFixed(2)},${r} 0 0 ${c < 0 ? 1 : 0} 0,${-r}Z" fill="#efe9d8"/></g><g clip-path="url(#lnDisco)" fill="#8d8573" opacity=".38"><circle cx="-9" cy="-9" r="6"/><circle cx="7" cy="-13" r="4"/><circle cx="11" cy="4" r="7"/><circle cx="-5" cy="11" r="5"/><circle cx="-16" cy="5" r="3"/></g><circle r="${r}" fill="none" stroke="#59606f"/></g>
+      ${fx > 14 && fx < 330 ? `<path d="M${fx},${y}h${s * 13}m${-s * 5},-5l${s * 5},5l${-s * 5},5" fill="none" stroke="#ffd27a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+      <text x="172" y="24" text-anchor="middle" class="g">${f(R.km)} km</text><text x="172" y="41" text-anchor="middle" class="c">${R.acerca ? "acercándose" : "alejándose"}</text>
+      <line x1="${x0}" x2="${x1}" y1="124" y2="124" stroke="#59606f" stroke-width="4" stroke-linecap="round"/><circle cx="${x.toFixed(1)}" cy="124" r="5.5" fill="#ffd27a"/><text x="${x0}" y="142" text-anchor="middle" class="c">más cerca</text><text x="${x0}" y="156" text-anchor="middle" class="c">${esc(dd(cerca[0]))}</text><text x="${x1}" y="142" text-anchor="middle" class="c">más lejos</text><text x="${x1}" y="156" text-anchor="middle" class="c">${esc(dd(lejos[0]))}</text>
+      <line x1="14" x2="330" y1="170" y2="170" stroke="#2a3245"/><path d="M12,240H112" stroke="#8a5a33" stroke-width="3" stroke-linecap="round"/><path d="M62,240V186" stroke="#58b368" stroke-width="5" stroke-linecap="round"/><path d="M62,216q-22,-2 -28,-17q22,-1 28,17M62,205q22,-2 28,-17q-22,-1 -28,17M62,190q-10,-4 -9,-13q11,3 9,13" fill="#58b368"/><circle cx="50" cy="223" r="6" fill="#e2523f"/><circle cx="75" cy="216" r="6" fill="#e2523f"/><path d="M62,241v28M62,248q-14,4 -20,17M62,248q14,4 20,17M62,256q-7,5 -9,15M62,256q7,5 9,15" stroke="#c99a6b" stroke-width="2" fill="none" stroke-linecap="round"/>${flecha(20, baja ? 190 : 205)}${flecha(20, baja ? 210 : 225)}${flecha(104, baja ? 190 : 205)}${flecha(104, baja ? 210 : 225)}
+      <text x="128" y="198" class="g">Savia ${R.savia}</text><text x="128" y="217" class="c">Criterio 4D: hipótesis, no medición</text><text x="128" y="246" class="g">${esc(May(L.fase.split(",")[0]))}</text><text x="128" y="265" class="c">${L.iluminada} % iluminada</text></svg>`;
+  }
   const tag = (t, c = "st0") => `<span class="st ${c}">${esc(t)}</span>`;
   const May = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   function filaDia(d, hoy) {
@@ -165,13 +184,12 @@ window.FPClima = (function () {
           (dias.length ? (act ? `<p data-c="ahora">Cerca de las ${horaLocal(act.t)} h: <b>${f(act.T)} °C</b>, humedad ${f(act.H)} %, DPV ${f(dpv(act.T, act.H), 1)} kPa.</p>` : "") + tabla(dias.slice(0, 3).map((d) => filaDia(d, hoy)).join(""), cabDia) +
             `<p class="note">${lluvia.length ? "Lluvia pronosticada: " + lluvia.map((d) => `${d.dia === hoy ? "hoy" : esc(diaTxt(d.dia))} ${f(d.lluvia, 1)} mm`).join(", ") + "." : sinDato ? "Lluvia: sin dato completo." : "Sin lluvia pronosticada en estos días."} DPV es la «sed» del aire: más alto, más agua pide la planta.</p>` : '<p class="err">Lo guardado ya venció: no cubre el día de hoy. Hace falta señal para actualizarlo.</p>') +
           (sesgo ? `<p class="warn" data-c="sesgo">${esc(sesgo)}</p>` : "") : "")) +
-      `<p data-c="luna">${L ? `🌙 ${esc(May(diaTxt(hoy)))}. ${esc(May(L.fase))}, ${L.iluminada} % iluminada.${L.principal ? "" : ` ${esc(May(L.proxima))}: ${esc(cuando(L.proxima_en))}.`}` : "🌙 Fase lunar no disponible para esta fecha."}</p>` +
-      (R ? `<p data-c="distancia">Distancia a la Tierra: <b>unos ${f(R.km)} km</b>, ${R.acerca ? "acercándose" : "alejándose"}. Punto ${esc(R.proximo)}: ${esc(cuando(R.proximo_en))}, ${f(R.proximo_km)} km.</p><p data-c="savia">Savia <b>${R.savia}</b> ${tag("criterio 4D", "st0")} <span class="note">porque la Luna se ${R.acerca ? "acerca" : "aleja"}. Es una hipótesis, no una medición.</span></p>` : "") +
+      (L && R ? lunaSvg(L, R) : "") + `<p data-c="luna">${L ? `🌙 ${esc(May(diaTxt(hoy)))}. ${esc(May(L.fase))}.${L.principal ? "" : ` ${esc(May(L.proxima))}: ${esc(cuando(L.proxima_en))}.`}` : "🌙 Fase lunar no disponible para esta fecha."}${R ? ` Punto ${esc(R.proximo)}: ${esc(cuando(R.proximo_en))}, ${f(R.proximo_km)} km; ahí la savia pasa a ${R.acerca ? "descendente" : "ascendente"}.` : ""}</p>` +
       (p ? `<div class="row"><button class="b" data-c="actualizar">Actualizar</button></div><p class="note" data-c="msg" role="status"></p>` : '<p class="note" data-c="msg" role="status"></p>') +
       (p && dias.length > 3 ? `<details class="more" data-d="dias"><summary>Días siguientes</summary>${tabla(dias.slice(3).map((d) => filaDia(d, hoy)).join(""), cabDia)}<p class="note">Es la temperatura de la hora indicada, no la máxima del día: el pronóstico lejano viene cada 6 horas.</p></details>` : "") +
       (p || a ? `<details class="more" data-d="recientes"><summary>Últimas semanas</summary>${observadoHtml(a)}${p ? `<div data-c="modelo"><button class="b" data-c="ver-modelo">Ver también el clima modelado (con señal)</button></div>` : ""}<p class="note">Sirve para comparar períodos. No es una indicación de riego: afuera y adentro la demanda es distinta.</p></details>` : "") +
       (p ? `<details class="more" data-d="donde"><summary>Ubicación y fuentes</summary><p class="note" data-c="ubicacion">Punto usado: ${f(p.lat, 4)}, ${f(p.lon, 4)}. ${esc(May(p.texto))}.${c && esNum(c.altitud) ? ` Altitud que usa el pronóstico: ${f(c.altitud)} m.` : ""}</p>${ubic}
-        <p class="note">Pronóstico: <a href="https://api.met.no" target="_blank" rel="noopener">MET Norway</a> (CC BY 4.0), modelo global de unos 9 km, sin corrección local. En pruebas de FitoClima en la V Región erró en promedio 1,3 a 1,6 °C hasta 3 días, y más en días de calor. DPV: calculado con la temperatura y la humedad de esa misma hora. ET0 pronosticada: no disponible. Luna: fase, fechas y distancia calculadas (centro a centro); savia según el modelo 4D de FitoPulso, sin comprobar en ensayo. Sin recomendación de manejo.${a && a.fuentes ? " Estaciones: " + esc([...new Set([].concat(a.fuentes).map((x) => (x && x.nombre) || x))].join("; ")) + "." : ""}</p></details>` : "") + "</div>";
+        <p class="note">Pronóstico: <a href="https://api.met.no" target="_blank" rel="noopener">MET Norway</a> (CC BY 4.0), modelo global de unos 9 km, sin corrección local. En pruebas de FitoClima en la V Región erró en promedio 1,3 a 1,6 °C hasta 3 días, y más en días de calor. DPV: calculado con la temperatura y la humedad de esa misma hora. ET0 pronosticada: no disponible. Luna: fase, fechas y distancia calculadas (centro a centro); savia según el modelo 4D de FitoPulso, sin comprobar en ensayo. En el dibujo, la Tierra y la Luna no están a escala; la regla de distancia sí. Sin recomendación de manejo.${a && a.fuentes ? " Estaciones: " + esc([...new Set([].concat(a.fuentes).map((x) => (x && x.nombre) || x))].join("; ")) + "." : ""}</p></details>` : "") + "</div>";
     for (const d of el.querySelectorAll("details[data-d]")) if (abiertos.includes(d.dataset.d)) d.open = true;
   }
 
@@ -224,5 +242,5 @@ window.FPClima = (function () {
   }
   /* Una línea para la ficha de suelo: el día de hoy del pronóstico ya guardado, sin consultar nada. */
   function resumen(id) { const c = leer("pron", id), hoy = diaLocal(Date.now()), d = c && porDia(c.horas).find((x) => x.dia === hoy); return d ? `Clima de afuera, hoy (pronóstico): ${f(d.T)} °C ${d.tipo === "maxima" ? "de máxima" : `a las ${d.hora} h`}, humedad ${f(d.H)} % y DPV ${f(d.dpv, 1)} kPa. Es contexto: no indica cuánto regar.` : ""; }
-  return { mostrar, resumen, punto, porDia, dpv, luna, distancia, cargarArchivo, LUNAS, APSIDES };
+  return { mostrar, resumen, punto, porDia, dpv, luna, distancia, lunaSvg, cargarArchivo, LUNAS, APSIDES };
 })();

@@ -217,3 +217,9 @@ details.visita-ant{margin-top:10px;border:1px solid var(--line);border-radius:10
 .suelo .tabla-cl td small{white-space:normal}
 .suelo .tabla-cl tbody th{overflow-wrap:normal}
 .suelo [data-c=medido] th:first-child{white-space:nowrap}
+
+/* dibujo de la Luna: siempre sobre cielo oscuro */
+.luna-dib{display:block;width:100%;height:auto}
+.luna-dib text{fill:#eef2fa}
+.luna-dib .g{font-size:16px;font-weight:700}
+.luna-dib .c{font-size:12px;fill:#b8c4d9}
