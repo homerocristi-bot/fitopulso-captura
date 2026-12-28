@@ -149,7 +149,8 @@ window.FPClima = (function () {
      - DPV a la hora de más calor: saturación a la máxima, menos el vapor medio del día. Contra una estación de la V Región (dic-2026, 1 a 7 días antes):
        diferencia media de −0,3 a +0,1 kPa, error medio 0,4 a 0,7.
      - ET0: lo pasado es la que publica la red. Lo pronosticado es Penman-Monteith FAO-56 con la nubosidad de MET Norway, la mínima media medida en los últimos
-       10 días (la pronosticada sale 5 °C alta) y viento de 0,5 m/s, ajustado a esa estación: error medio 0,6 a 0,8 mm. Provisional: un solo lugar y dos semanas. */
+       10 días (la pronosticada sale 5 °C alta) y viento de 0,5 m/s, que no es viento medido: compensa otros errores y se
+       ajustó con esa misma estación. Error medio 0,5 a 0,9 mm; el peor, 2,6. Provisional (14 días, un lugar): no sirve para decidir riego. */
   const es = (T) => 0.6108 * Math.exp(17.27 * T / (T + 237.3)), prom = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
   const masDias = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
   const dpvMax = (tx, ea) => Math.max(0, es(tx) - ea);
@@ -191,14 +192,14 @@ window.FPClima = (function () {
     const a = prom(A), b = prom(B), d = b - a;
     return `${d > V.min ? "Viene subiendo" : d < -V.min ? "Viene bajando" : "Se mantiene"}: ${f(b, V.d)} de promedio en los últimos 10 días; ${f(a, V.d)} en los 10 anteriores.`;
   }
-  function tendenciaSvg(S, v, sel) {
+  function tendenciaSvg(S, v, sel, lejos) {
     const V = VARS[v], xs = S.map((x) => x[v]).filter((x) => x !== null), W = 344, H = 196, x0 = 30, x1 = 336, y0 = 164, y1 = 22; if (!xs.length) return "";
     const paso = v === "temp" ? 5 : v === "dpv" ? 1 : 2, lo = v === "temp" ? Math.floor((Math.min(...xs) - 1) / paso) * paso : 0, hi = Math.max(lo + 2 * paso, Math.ceil((Math.max(...xs) + 0.1) / paso) * paso);
     const X = (i) => x0 + (x1 - x0) * (i + ATRAS) / (ATRAS + ADELANTE), Y = (n) => y0 - (y0 - y1) * (n - lo) / (hi - lo), lineas = [];
     for (const tipo of ["pasado", "pronostico"]) { let t = []; const cierra = () => { if (t.length) lineas.push([tipo, t]); t = []; }; for (const x of S) if (x.tipo === tipo) x[v] === null ? cierra() : t.push(x); cierra(); } // un día sin dato corta la línea
     const eje = []; for (let n = lo; n <= hi + 1e-9; n += paso) eje.push(n);
     const s = S.find((x) => x.dia === sel && x[v] !== null), dd = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("es-CL", { timeZone: "UTC", day: "numeric", month: "short" });
-    return `<svg class="tend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${V.t}: 30 días pasados y 7 pronosticados. ${frase(S, v)}`)}">
+    return `<svg class="tend${lejos ? " lejos" : ""}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${V.t}: 30 días pasados y 7 pronosticados. ${frase(S, v)}`)}">
       <rect x="${X(0).toFixed(1)}" y="${y1}" width="${(x1 - X(0)).toFixed(1)}" height="${y0 - y1}" class="fut"/>
       ${eje.map((n) => `<line x1="${x0}" x2="${x1}" y1="${Y(n).toFixed(1)}" y2="${Y(n).toFixed(1)}" class="rej"/><text x="${x0 - 5}" y="${(Y(n) + 4).toFixed(1)}" text-anchor="end">${f(n)}</text>`).join("")}
       ${v === "temp" && lo < 30 && hi > 30 ? `<line x1="${x0}" x2="${x1}" y1="${Y(30).toFixed(1)}" y2="${Y(30).toFixed(1)}" class="umb"/>` : ""}
@@ -215,11 +216,11 @@ window.FPClima = (function () {
     if (!hay(v) && v === "et0") v = "temp";
     const V = VARS[v], e = medido && (a.estaciones || []).find((y) => (y.variables || []).includes(v === "et0" ? "ET0" : "temperatura")), s = S.find((y) => y.dia === sel && y[v] !== null);
     const ult = S.filter((y) => y.tipo === "pasado" && y[v] !== null).pop(), huecos = S.filter((y) => y.tipo === "pasado" && y[v] === null).length, atraso = ult ? -1 - ult.i : 0, lejos = e && (e.nivel === "lejos" || e.km > 15);
-    const de = e ? `Medido en la estación ${esc(e.nombre)}, a ${f(e.km, 1)} km${lejos ? `${esNum(e.desnivel_m) && Math.abs(e.desnivel_m) >= 100 ? ` y ${f(Math.abs(e.desnivel_m))} m más ${e.desnivel_m < 0 ? "abajo" : "arriba"}` : ""}. <b>Está lejos: solo orienta, y un salto en «hoy» puede venir de la distancia y no del clima</b>` : ""}.` : hay(v) ? "<b>Lo pasado no está medido:</b> es un modelo de NASA para un cuadro de unos 50 km, que suele suavizar el calor. Solo orienta." : x.cargandoM ? "Buscando lo pasado…" : `Falta lo pasado: ${esc(x.errorM || "todavía no hay datos")}.`;
+    const de = e ? `Medido en la estación ${esc(e.nombre)}, a ${f(e.km, 1)} km${lejos ? `${esNum(e.desnivel_m) && Math.abs(e.desnivel_m) >= 100 ? ` y ${f(Math.abs(e.desnivel_m))} m más ${e.desnivel_m < 0 ? "abajo" : "arriba"}` : ""}. <b>Está lejos: solo orienta, y no se compara con el pronóstico</b>` : ""}.${e.nivel === "sin comprobar" ? " Desnivel con el predio sin comprobar." : ""}` : hay(v) ? "<b>Lo pasado no está medido:</b> es un modelo de NASA para un cuadro de unos 50 km, que suele suavizar el calor. Solo orienta." : x.cargandoM ? "Buscando lo pasado…" : `Falta lo pasado: ${esc(x.errorM || "todavía no hay datos")}.`;
     return `<h4>Cómo viene el clima</h4><div class="row vars" role="group" aria-label="Qué mostrar">${Object.entries(VARS).filter(([n]) => n !== "et0" || hay("et0")).map(([n, y]) => `<button class="b" data-v="${n}" aria-pressed="${n === v}">${y.b}</button>`).join("")}</div>
-      <p><b>${esc(V.t)}, ${V.u}.</b> ${hay(v) ? esc(frase(S, v)) : ""}</p>${tendenciaSvg(S, v, sel)}
+      <p><b>${esc(V.t)}, ${V.u}.</b> ${hay(v) ? esc(frase(S, v)) : ""}</p>${tendenciaSvg(S, v, sel, lejos)}
       <p class="note" data-c="dia" role="status">${s ? `<b>${esc(May(diaTxt(s.dia)))}: ${f(s[v], V.d)} ${V.u}</b>, ${s.tipo === "pronostico" ? "pronosticado" : medido ? "medido" : "modelado"}.` : "Toca el gráfico para ver un día."}</p>
-      <p class="note">${v === "temp" ? '<span class="punto"></span> 30 °C o más. ' : ""}Línea continua: lo que pasó. Punteada: pronóstico${v === "et0" && S.some((y) => y.tipo === "pronostico" && y.et0 !== null) ? " estimado; en pruebas erró 0,7 mm en promedio" : ""}. ${v === "et0" ? `${S.some((y) => y.tipo === "pronostico" && y.et0 !== null) ? "" : "Sin pronóstico de ET0: todavía no está probado aquí. "}No es cuánto regar. ` : ""}${de}${ult && atraso > 0 ? ` Llega hasta el ${esc(diaTxt(ult.dia))}.` : ""}${ult && huecos > atraso ? ` Faltan ${huecos - atraso} días: quedan como hueco.` : ""}</p>`;
+      <p class="note">${v === "temp" ? '<span class="punto"></span> 30 °C o más. ' : ""}Línea ${lejos ? "gris" : "continua"}: lo que pasó${lejos ? " en otro lugar" : ""}. Punteada: pronóstico${v === "et0" && S.some((y) => y.tipo === "pronostico" && y.et0 !== null) ? " estimado, puede errar 1 mm o más; desde el cuarto día es solo tendencia" : ""}. ${v === "et0" ? `${S.some((y) => y.tipo === "pronostico" && y.et0 !== null) ? "" : "Sin pronóstico de ET0: todavía no está probado aquí. "}No es cuánto regar. ` : ""}${de}${ult && atraso > 0 ? ` Llega hasta el ${esc(diaTxt(ult.dia))}.` : ""}${ult && huecos > atraso ? ` Faltan ${huecos - atraso} días: quedan como hueco.` : ""}</p>`;
   }
   const tag = (t, c = "st0") => `<span class="st ${c}">${esc(t)}</span>`;
   const May = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -234,7 +235,7 @@ window.FPClima = (function () {
   function observadoHtml(a) {
     if (!a || !(a.periodos || []).length) return '<p class="note">Sin mediciones de estaciones cargadas para este predio.</p>';
     const xs = a.periodos, ult = xs.map((x) => String(x.hasta)).sort().pop(), viejo = Math.round((Date.parse(diaLocal(Date.now())) - Date.parse(ult)) / 864e5), dc = a.dias_calor || {}, peor = dc.peor || {}, est = (a.estaciones || []).filter((e) => Array.isArray(e.variables) && e.variables.length); // una estación sin variables usadas no se cita
-    return `<div data-c="observado"><p class="note">${tag("medido en estación", "st1")} Hasta el ${esc(diaTxt(ult))}${viejo > 3 ? ` (<b>hace ${viejo} días</b>)` : ""}. Promedios por día.</p>` +
+    return `<div data-c="observado"><p class="note">${tag("medido en estación", "st1")} Hasta el ${esc(diaTxt(ult))}${viejo > 3 ? ` (<b>hace ${viejo} días</b>)` : ""}. Promedios por día.${est[0] && est[0].nivel === "lejos" ? " <b>Estación lejana: en el predio la mínima y la humedad pueden ser bastante distintas.</b>" : ""}</p>` +
       tabla(media("Máxima (°C)", xs, (x) => x.tmax_media, 1) + media("Mínima (°C)", xs, (x) => x.tmin_media, 1) + media("Humedad (%)", xs, (x) => x.hr_media) + media("Radiación (MJ/m²)", xs, (x) => x.rad_mj, 1) + media("DPV 10–18 h (kPa), calculado", xs, (x) => x.dpv_10_18, 1) + media("ET0 (mm), calculada por la red", xs, (x) => x.et0_mm, 1),
         `<thead><tr><th scope="col">Exterior</th>${xs.map((x) => `<th scope="col">${rango(x.desde, x.hasta)}</th>`).join("")}</tr></thead>`) +
       (Array.isArray(dc.fechas) ? `<p class="note">Días de ${f(dc.umbral)} °C o más${dc.desde ? ` desde el ${esc(diaTxt(dc.desde))}` : ""}: <b>${dc.fechas.length}</b>${peor.fecha ? `; el más exigente, ${esc(diaTxt(peor.fecha))}: hasta ${f(peor.tmax, 1)} °C, humedad mínima ${f(peor.hr)} % y DPV hasta ${f(peor.dpv, 1)} kPa` : ""}.</p>` : "") +

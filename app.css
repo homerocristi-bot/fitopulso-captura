@@ -238,6 +238,7 @@ details.visita-ant{margin-top:10px;border:1px solid var(--line);border-radius:10
 .tend .hoy{stroke:var(--ink);stroke-width:1.5}
 .tend .pasado,.tend .pronostico{fill:none;stroke:var(--leaf);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .tend .pronostico{stroke-dasharray:1 5;stroke-width:3}
+.tend.lejos .pasado{stroke:var(--muted);opacity:.65}
 .tend .solo{fill:var(--leaf);stroke:none}
 .tend .cal{fill:var(--soil);stroke:var(--bg);stroke-width:1.5}
 .tend .cal.fu{fill:var(--bg);stroke:var(--soil);stroke-width:2}
