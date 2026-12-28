@@ -4,7 +4,7 @@
      todavía entregan solo el texto, no los valores: por eso aquí solo se avisa cuántas faltan.
    - Lo medido y lo supuesto van separados: mover un control no cambia ninguna medición, ni la ficha, ni se guarda.
    - Bolsa (suelo removido) y terreno nunca se comparan entre sí; una repetición nunca se muestra como profundidad.
-   - No da indicaciones de riego, lavado ni fertilización. Los cálculos viven en suelo-calculo.js. */
+   - Aquí no se dan indicaciones de riego (la orientación, con sus reglas, está en orientacion.js y se ve en Clima), lavado ni fertilización. Los cálculos viven en suelo-calculo.js. */
 window.FPSuelo = (function () {
   "use strict";
   const C = window.FPSueloCalculo, TZ = "America/Santiago", SEP = 30 * 6e4; // más de 30 min sin medir en un punto = otra visita
@@ -250,5 +250,5 @@ window.FPSuelo = (function () {
     btn.onclick = () => { const s = document.getElementById("predio"), sec = window.__fp && window.__fp.sel ? window.__fp.sel().sector : ""; dlg.showModal(); dlg.scrollTop = 0; mostrar(document.getElementById("sueloIn"), s.value ? { id: s.value, nombre: s.selectedOptions[0].textContent } : null, /^sec_/.test(sec || "") ? sec : ""); };
     document.getElementById("sueloCerrar").onclick = () => dlg.close();
   }
-  return { mostrar, cargarArchivo, interpretar, conjuntos };
+  return { mostrar, cargarArchivo, interpretar, conjuntos, medidos: (id) => { const d = leer(id); return d ? conjuntos(d) : []; } };
 })();

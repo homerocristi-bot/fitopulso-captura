@@ -224,8 +224,8 @@ details.visita-ant{margin-top:10px;border:1px solid var(--line);border-radius:10
 .luna-dib .g{font-size:16px;font-weight:700}
 .luna-dib .c{font-size:12px;fill:#b8c4d9}
 .clima h4{margin:0;font-size:17px}
-[data-c="tendencia"]{display:flex;flex-direction:column;gap:8px}
-[data-c="tendencia"]:empty{display:none}
+[data-c="tendencia"],[data-c="orientacion"]{display:flex;flex-direction:column;gap:8px}
+[data-c="tendencia"]:empty,[data-c="orientacion"]:empty{display:none}
 .vars{flex-wrap:nowrap}
 .vars .b{flex:1;padding-left:6px;padding-right:6px}
 .vars .b[aria-pressed=true]{background:var(--leaf);color:var(--bg);border-color:var(--leaf)}
@@ -245,3 +245,9 @@ details.visita-ant{margin-top:10px;border:1px solid var(--line);border-radius:10
 .tend .sel{stroke:var(--muted);stroke-width:1}
 .tend .selp{fill:var(--ink);stroke:var(--bg);stroke-width:2}
 .punto{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--soil)}
+[data-c="orientacion"]{border:1px solid var(--line);border-left:5px solid var(--leaf);border-radius:10px;padding:10px 12px}
+.titular{font-size:21px;font-weight:700;line-height:1.25}
+.cifras{display:flex;gap:18px}
+.cifras p{flex:1;font-size:14px}
+.cifras b{font-size:24px;font-variant-numeric:tabular-nums}
+.cifras small{display:block;color:var(--muted);font-size:13px}

@@ -81,6 +81,9 @@ jobs:
       - name: Panel «Clima» (exterior, sin señal, máxima vs hora fija, predio correcto, regreso a la captura)
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/clima.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/clima"
+      - name: Reglas de la orientación de riego
+        if: success() || failure()   # cada prueba corre aunque falle una anterior
+        run: node pruebas/orientacion.cjs
       - name: Cálculos de suelo iguales a los del motor de FitoPocket
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/suelo-calculo.cjs

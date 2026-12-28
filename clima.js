@@ -210,6 +210,25 @@ window.FPClima = (function () {
       ${[-30, -20, -10, 7].map((i) => `<text x="${X(i).toFixed(1)}" y="${y0 + 16}" text-anchor="${i === -30 ? "start" : i === 7 ? "end" : "middle"}">${esc(dd(masDias(S[ATRAS].dia, i)))}</text>`).join("")}
       <text x="${((x0 + X(0)) / 2).toFixed(1)}" y="${H - 2}" text-anchor="middle" class="n">lo que pasó</text><text x="${x1}" y="${H - 2}" text-anchor="end" class="n">lo que viene</text></svg>`;
   }
+  /* Orientación de riego: las reglas están en orientacion.js; aquí solo se arma con lo que ya hay en el teléfono. */
+  function orientacionHtml(x, ahora = Date.now()) {
+    const { a, c, p, predio } = x, O = window.FPOrientacion; if (!O || !p || predio.id === "otro") return "";
+    const dias = a && a.diario && a.diario.dias, e = dias && (a.estaciones || []).find((y) => (y.variables || []).includes("ET0")), S = serie(dias, c, p, ahora, !!a && a.et0_pronostico === true), hoy = diaLocal(ahora);
+    const o = O.orientar({ et0: S.map((s) => ({ i: s.i, v: s.et0 })), dpv: S.filter((s) => s.i < 0).map((s) => ({ i: s.i, v: s.dpv })), rad: S.filter((s) => s.i < 0).map((s) => ({ i: s.i, v: dias && dias[s.dia] ? dias[s.dia][4] : null })),
+      lejos: !!e && (e.nivel === "lejos" || e.km > 15), sinEstacion: !e, conjuntos: window.FPSuelo && FPSuelo.medidos ? FPSuelo.medidos(predio.id) : [], ahora }), D = o.demanda, L = O.LIM;
+    const pct = (n) => `${Math.round(n) > 0 ? "+" : Math.round(n) < 0 ? "−" : ""}${f(Math.abs(Math.round(n)))} %`, con = o.puntos.filter((q) => !q.falta && q.titulos.length), sin = o.puntos.filter((q) => q.falta), uno = o.confirmado;
+    const resp = [o.rad && `radiación ${pct(o.rad.pct)}`, o.dpv && `sequedad del aire (DPV) de ${f(o.dpv.antes, 1)} a ${f(o.dpv.ahora, 1)} kPa`].filter(Boolean);
+    return `<h4>Orientación de riego</h4><p class="titular" data-c="titular">${o.signo > 0 ? "↑ " : o.signo < 0 ? "↓ " : ""}${esc(o.titulo)}</p>` +
+      (D.falta ? "" : `<div class="cifras"><p><b>${f(D.ahora, 1)}</b> mm al día<small>ET0, últimos 10 días</small></p><p><b>${pct(D.pct)}</b><small>contra los 10 anteriores (${f(D.antes, 1)})</small></p></div>`) +
+      `<p>${esc(o.texto)}</p>` + con.map((q) => `<p data-c="punto">${uno ? "" : `<b>${esc(q.lugar)}: ${esc(q.titulos[0])}.</b> `}Medido por FitoPocket, ${esc(q.detalle)}.${q.titulos.length > 1 ? ` También: ${esc(q.titulos.slice(1).join("; ").toLowerCase())}.` : ""}</p>`).join("") +
+      (o.falta ? `<p class="warn" data-c="falta-suelo">${esc(o.falta)}${D.falta || o.puntos.length ? "" : " Antes de cambiar el riego, mide a 10, 20 y 30 cm."}</p>` : "") +
+      (o.pron ? `<p class="note">Próximos 3 días: ET0 estimada de ${f(o.pron.v, 1)} mm al día, ${o.pron.dice}. Puede errar 1 mm o más.</p>` : "") + (resp.length ? `<p class="note">En el mismo período: ${esc(resp.join("; "))}.</p>` : "") +
+      `<details class="more" data-d="reglas"><summary>Cómo se decide y qué no dice</summary>${con.length && sin.length ? `<p class="note">Sin comparar: ${sin.map((q) => `${esc(q.lugar)}, ${esc(q.falta)}`).join("; ")}.</p>` : ""}
+        <p class="note"><b>Límites propuestos, sin validar en terreno.</b> La demanda sube o baja si la ET0 cambia ${L.et0} % o más. La humedad cambia si se mueve ${L.hum} puntos o más.</p>
+        <p class="note">Del suelo se comparan solo lecturas de terreno del mismo punto y profundidad: la última, de hasta ${L.reciente} días, con otra de hasta ${L.anterior} días antes, y con no más de ${L.riego / 60} horas de diferencia desde el riego. Las lecturas en bolsa no cuentan.</p>
+        <p class="note"><b>No dice cuánto regar.</b> La ET0 se mide afuera: indica demanda, no el consumo del cultivo dentro del invernadero. Si la humedad es la adecuada depende de la textura, que se revisa en Suelo.</p>
+        <p class="note"><b>Sales: pendiente.</b> El cálculo de sales del equipo tiene un error conocido, y la CE que lee la sonda baja sola cuando el suelo se seca. Hasta corregirlo no se usa para orientar.</p></details>`;
+  }
   function tendenciaHtml(x, v, sel) {
     const { a, c, p, m } = x, medido = !!(a && a.diario), S = serie(medido ? a.diario.dias : m && m.diario, c, p, Date.now(), medido && a.et0_pronostico === true), hay = (n) => S.some((y) => y.tipo === "pasado" && y[n] !== null);
     if (!S.some((y) => y.temp !== null)) return "";
@@ -255,7 +274,7 @@ window.FPClima = (function () {
       <form data-c="manual" class="row" onsubmit="return false"><input type="text" name="lat" placeholder="Latitud, ej.: −33,45" aria-label="Latitud"><input type="text" name="lon" placeholder="Longitud, ej.: −70,66" aria-label="Longitud"><button class="b">Usar estas coordenadas</button></form>
       <label class="b">Cargar archivo de clima<input type="file" data-c="archivo" accept=".json,application/json"></label>`;
     el.innerHTML = `<div class="clima"><h3>Clima exterior · ${esc(predio.nombre)}</h3>
-      <p class="note">Afuera del invernadero, para todo el predio. <b>Adentro: sin medición.</b></p>` +
+      <p class="note">Afuera del invernadero, para todo el predio. <b>Adentro: sin medición.</b></p><section data-c="orientacion">${orientacionHtml(x)}</section>` +
       (!p ? `<p data-c="sin-punto"><b>Falta saber dónde está este predio.</b> No tiene coordenada en la ficha ni capturas suficientes con GPS.</p>${ubic}` :
         (error ? `<p class="err" data-c="error">MET Norway ${esc(error)}.${c ? " Se muestra la última consulta." : " Todavía no hay una consulta guardada de este predio."}</p>` : "") +
         (cargando && !c ? '<p class="note">Consultando el pronóstico…</p>' : "") +
