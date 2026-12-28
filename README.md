@@ -50,7 +50,7 @@ Este repositorio es público: **no contiene predios ni datos reales**. Los predi
   explorar textura y sales sin tocar lo medido. La CE del agua y la normalizada quedan como «pendientes de corregir». No escribe en la base.
 - **Clima** (`clima.js`, 2026.12.28-u18): panel de la ficha y botón «Clima del predio» en la captura. Pronóstico exterior de MET Norway directo desde el
   teléfono (respeta su `Expires`, queda guardado para verlo sin señal), estaciones medidas desde un archivo privado `fitopulso-clima-v1` (nunca en este
-  repositorio), clima modelado de NASA POWER a pedido y fase lunar como dato de calendario. No escribe en la base ni toca los registros.
+  repositorio), clima modelado de NASA POWER a pedido, y Luna: fase, distancia y savia según el modelo 4D (hipótesis rotulada). No escribe en la base ni toca los registros.
 
 ## Probar
 ```

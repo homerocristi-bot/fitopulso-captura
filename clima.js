@@ -2,7 +2,7 @@
    - Pronóstico: MET Norway (CC BY 4.0), directo desde el teléfono, sin cuenta. Se respeta su «Expires»: no se repite antes la consulta.
    - Observado: estaciones cercanas, en un archivo «fitopulso-clima-v1» que prepara FitoClima y se carga una vez (solo queda en el teléfono).
    - Modelado: NASA POWER (~50 km), a pedido, solo como orientación.
-   - Luna: fases calculadas de antemano (tabla LUNAS). Es un dato de calendario: no lleva ninguna recomendación.
+   - Luna: fases calculadas de antemano (tabla LUNAS). No lleva ninguna recomendación.
    Todo queda bajo el prefijo «fp-central», que se borra al salir de la sesión. No escribe en la base ni toca los registros.
    Reglas: nunca se llama «interior» a un dato exterior, ni «máxima» a la temperatura de una hora fija; lo que falta se dice, no se pone 0. */
 window.FPClima = (function () {
@@ -109,6 +109,20 @@ window.FPClima = (function () {
     return { fase: deHoy !== null ? FASE[deHoy] : ENTRE[q], principal: deHoy !== null, iluminada: Math.round(50 * (1 - Math.cos(ang))), proxima: FASE[q2], proxima_en: b };
   }
 
+  /* Distancia: apogeos (1) y perigeos (0) en hora universal, calculados con PyEphem y cotejados con Astronomy Engine. Los km de hoy salen de los
+     términos mayores de Meeus (cap. 47), medidos de centro a centro. Savia: criterio del modelo 4D del director (se aleja = desciende, se acerca =
+     asciende). Es una hipótesis agronómica (H-LUNA-4D-1), no un dato medido: por eso se rotula aparte. */
+  const APSIDES = [[1,"2026-12-11T06:33Z"],[0,"2026-12-24T08:29Z"],[1,"2027-01-07T07:56Z"],[0,"2027-01-21T21:40Z"],[1,"2027-02-03T13:19Z"],[0,"2027-02-19T07:26Z"],[1,"2027-03-03T05:36Z"],[0,"2027-03-19T04:17Z"],[1,"2027-03-31T01:22Z"],[0,"2027-04-14T00:24Z"],[1,"2027-04-27T21:12Z"],[0,"2027-05-09T20:02Z"],[1,"2027-05-25T15:04Z"],[0,"2027-06-06T14:46Z"],[1,"2027-06-22T04:54Z"],[0,"2027-07-04T20:50Z"],[1,"2027-07-19T11:43Z"],[0,"2027-08-02T06:17Z"],[1,"2027-08-15T14:10Z"],[0,"2027-08-30T15:38Z"],[1,"2027-09-11T23:28Z"],[0,"2027-09-27T20:02Z"],[1,"2027-10-09T15:37Z"],[0,"2027-10-25T05:22Z"],[1,"2027-11-06T11:28Z"],[0,"2027-11-19T00:01Z"],[1,"2027-12-04T08:31Z"],[0,"2027-12-16T02:16Z"],[1,"2028-01-01T03:43Z"],[0,"2028-01-13T07:40Z"],[1,"2028-01-28T15:25Z"]];
+  const TERMINOS = [[0,0,1,0,-20905355],[2,0,-1,0,-3699111],[2,0,0,0,-2955968],[0,0,2,0,-569925],[0,1,0,0,48888],[2,0,-2,0,246158],[2,-1,-1,0,-152138],[2,0,1,0,-170733],[2,-1,0,0,-204586],[0,1,-1,0,-129620],[1,0,0,0,108743],[0,1,1,0,104755],[2,0,0,-2,10321],[0,0,1,-2,79661],[4,0,-1,0,-34782],[0,0,3,0,-23210],[4,0,-2,0,-21636],[2,1,-1,0,24208],[2,1,0,0,30824],[1,0,-1,0,-8379],[1,1,0,0,-16675],[2,-1,1,0,-12831],[2,0,2,0,-10445],[4,0,0,0,-11650],[2,0,-3,0,14403]];
+  function kmLuna(t) {
+    const T = (t / 864e5 + 2440587.5 - 2451545) / 36525, g = Math.PI / 180, D = 297.8501921 + 445267.1114034 * T, M = 357.5291092 + 35999.0502909 * T, L = 134.9633964 + 477198.8675055 * T, F = 93.272095 + 483202.0175233 * T, E = 1 - 0.002516 * T;
+    return 385000.56 + TERMINOS.reduce((s, [d, m, l, f, c]) => s + c * E ** Math.abs(m) * Math.cos((d * D + m * M + l * L + f * F) * g), 0) / 1000;
+  }
+  function distancia(ahora = Date.now()) {
+    const s = APSIDES.find((x) => Date.parse(x[1]) > ahora); if (!s || Date.parse(APSIDES[0][1]) > ahora) return null;
+    return { km: Math.round(kmLuna(ahora) / 1000) * 1000, acerca: s[0] === 0, savia: s[0] === 0 ? "ascendente" : "descendente", proximo: s[0] ? "más lejano" : "más cercano", proximo_en: s[1], proximo_km: Math.round(kmLuna(Date.parse(s[1])) / 1000) * 1000 };
+  }
+
   /* ---- pantalla ---- */
   const tag = (t, c = "st0") => `<span class="st ${c}">${esc(t)}</span>`;
   const May = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -137,7 +151,7 @@ window.FPClima = (function () {
   function pintar(el, x) {
     const { predio, p, c, a, error, cargando } = x, hoy = diaLocal(Date.now()), abiertos = [...el.querySelectorAll("details[open][data-d]")].map((d) => d.dataset.d);
     const dias = c ? porDia(c.horas) : [], act = c && c.horas.filter((h) => Math.abs(Date.parse(h.t) - Date.now()) <= 36e5).sort((m, n) => Math.abs(Date.parse(m.t) - Date.now()) - Math.abs(Date.parse(n.t) - Date.now()))[0];
-    const L = luna(), lluvia = dias.slice(0, 3).filter((d) => d.lluvia >= 0.1), sinDato = dias.slice(0, 3).some((d) => d.lluvia === null), sesgo = a && a.sesgo_pronostico && a.sesgo_pronostico.texto;
+    const L = luna(), R = distancia(), lluvia = dias.slice(0, 3).filter((d) => d.lluvia >= 0.1), sinDato = dias.slice(0, 3).some((d) => d.lluvia === null), sesgo = a && a.sesgo_pronostico && a.sesgo_pronostico.texto;
     const viejo = c && Date.now() >= c.expira;
     const ubic = `<div class="row"><button class="b" data-c="gps">Usar el GPS de aquí</button></div><p class="note">Úsalo solo si estás en el predio.</p>
       <form data-c="manual" class="row" onsubmit="return false"><input type="text" name="lat" placeholder="Latitud, ej.: −33,45" aria-label="Latitud"><input type="text" name="lon" placeholder="Longitud, ej.: −70,66" aria-label="Longitud"><button class="b">Usar estas coordenadas</button></form>
@@ -152,11 +166,12 @@ window.FPClima = (function () {
             `<p class="note">${lluvia.length ? "Lluvia pronosticada: " + lluvia.map((d) => `${d.dia === hoy ? "hoy" : esc(diaTxt(d.dia))} ${f(d.lluvia, 1)} mm`).join(", ") + "." : sinDato ? "Lluvia: sin dato completo." : "Sin lluvia pronosticada en estos días."} DPV es la «sed» del aire: más alto, más agua pide la planta.</p>` : '<p class="err">Lo guardado ya venció: no cubre el día de hoy. Hace falta señal para actualizarlo.</p>') +
           (sesgo ? `<p class="warn" data-c="sesgo">${esc(sesgo)}</p>` : "") : "")) +
       `<p data-c="luna">${L ? `🌙 ${esc(May(diaTxt(hoy)))}. ${esc(May(L.fase))}, ${L.iluminada} % iluminada.${L.principal ? "" : ` ${esc(May(L.proxima))}: ${esc(cuando(L.proxima_en))}.`}` : "🌙 Fase lunar no disponible para esta fecha."}</p>` +
+      (R ? `<p data-c="distancia">Distancia a la Tierra: <b>unos ${f(R.km)} km</b>, ${R.acerca ? "acercándose" : "alejándose"}. Punto ${esc(R.proximo)}: ${esc(cuando(R.proximo_en))}, ${f(R.proximo_km)} km.</p><p data-c="savia">Savia <b>${R.savia}</b> ${tag("criterio 4D", "st0")} <span class="note">porque la Luna se ${R.acerca ? "acerca" : "aleja"}. Es una hipótesis, no una medición.</span></p>` : "") +
       (p ? `<div class="row"><button class="b" data-c="actualizar">Actualizar</button></div><p class="note" data-c="msg" role="status"></p>` : '<p class="note" data-c="msg" role="status"></p>') +
       (p && dias.length > 3 ? `<details class="more" data-d="dias"><summary>Días siguientes</summary>${tabla(dias.slice(3).map((d) => filaDia(d, hoy)).join(""), cabDia)}<p class="note">Es la temperatura de la hora indicada, no la máxima del día: el pronóstico lejano viene cada 6 horas.</p></details>` : "") +
       (p || a ? `<details class="more" data-d="recientes"><summary>Últimas semanas</summary>${observadoHtml(a)}${p ? `<div data-c="modelo"><button class="b" data-c="ver-modelo">Ver también el clima modelado (con señal)</button></div>` : ""}<p class="note">Sirve para comparar períodos. No es una indicación de riego: afuera y adentro la demanda es distinta.</p></details>` : "") +
       (p ? `<details class="more" data-d="donde"><summary>Ubicación y fuentes</summary><p class="note" data-c="ubicacion">Punto usado: ${f(p.lat, 4)}, ${f(p.lon, 4)}. ${esc(May(p.texto))}.${c && esNum(c.altitud) ? ` Altitud que usa el pronóstico: ${f(c.altitud)} m.` : ""}</p>${ubic}
-        <p class="note">Pronóstico: <a href="https://api.met.no" target="_blank" rel="noopener">MET Norway</a> (CC BY 4.0), modelo global de unos 9 km, sin corrección local. En pruebas de FitoClima en la V Región erró en promedio 1,3 a 1,6 °C hasta 3 días, y más en días de calor. DPV: calculado con la temperatura y la humedad de esa misma hora. ET0 pronosticada: no disponible. Luna: Astronomy Engine; dato de calendario, sin recomendación de manejo.${a && a.fuentes ? " Estaciones: " + esc([...new Set([].concat(a.fuentes).map((x) => (x && x.nombre) || x))].join("; ")) + "." : ""}</p></details>` : "") + "</div>";
+        <p class="note">Pronóstico: <a href="https://api.met.no" target="_blank" rel="noopener">MET Norway</a> (CC BY 4.0), modelo global de unos 9 km, sin corrección local. En pruebas de FitoClima en la V Región erró en promedio 1,3 a 1,6 °C hasta 3 días, y más en días de calor. DPV: calculado con la temperatura y la humedad de esa misma hora. ET0 pronosticada: no disponible. Luna: fase, fechas y distancia calculadas (centro a centro); savia según el modelo 4D de FitoPulso, sin comprobar en ensayo. Sin recomendación de manejo.${a && a.fuentes ? " Estaciones: " + esc([...new Set([].concat(a.fuentes).map((x) => (x && x.nombre) || x))].join("; ")) + "." : ""}</p></details>` : "") + "</div>";
     for (const d of el.querySelectorAll("details[data-d]")) if (abiertos.includes(d.dataset.d)) d.open = true;
   }
 
@@ -209,5 +224,5 @@ window.FPClima = (function () {
   }
   /* Una línea para la ficha de suelo: el día de hoy del pronóstico ya guardado, sin consultar nada. */
   function resumen(id) { const c = leer("pron", id), hoy = diaLocal(Date.now()), d = c && porDia(c.horas).find((x) => x.dia === hoy); return d ? `Clima de afuera, hoy (pronóstico): ${f(d.T)} °C ${d.tipo === "maxima" ? "de máxima" : `a las ${d.hora} h`}, humedad ${f(d.H)} % y DPV ${f(d.dpv, 1)} kPa. Es contexto: no indica cuánto regar.` : ""; }
-  return { mostrar, resumen, punto, porDia, dpv, luna, cargarArchivo, LUNAS };
+  return { mostrar, resumen, punto, porDia, dpv, luna, distancia, cargarArchivo, LUNAS, APSIDES };
 })();
