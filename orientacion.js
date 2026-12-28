@@ -48,18 +48,18 @@ window.FPOrientacion = (function () {
         const b = rec[j], r = regado(b), a = r === null ? null : rec.filter((x) => T(x) < r && r - T(x) <= LIM.antes * MIN).pop(); if (!a || T(b) - r > LIM.pulso * MIN) continue;
         if (T(b) - r < LIM.espera * MIN) { pronto = true; continue; }
         const ds = difs(a, b); if (ds.length < 3) continue; const [d1, d2, d3] = ds.map((x) => x.d), hondo = Math.max(d2, d3);
-        out.senales.push({ s: hondo >= LIM.cambio ? "llega" : grado(d1) === 1 || grado(d2) || grado(d3) ? "duda" : d1 >= LIM.cambio ? "poco" : "nada", rep: rec.some((x) => x !== b && T(x) < T(b) && T(x) >= r + LIM.espera * MIN), detalle: `${Math.round((T(b) - r) / MIN)} minutos después de terminar el riego: ${dice(ds)}${vecinos(a, b)}` });
+        out.senales.push({ s: hondo >= LIM.cambio ? "llega" : grado(d1) === 1 || grado(d2) || grado(d3) ? "duda" : d1 >= LIM.cambio ? "poco" : "nada", rep: rec.some((x) => x !== b && T(x) < T(b) && T(x) >= r + LIM.espera * MIN), ds, detalle: `${Math.round((T(b) - r) / MIN)} minutos después de terminar el riego: ${dice(ds)}${vecinos(a, b)}` });
       }
       for (let j = rec.length - 1; j > 0 && !out.senales.some((s) => /^(seca|redis)$/.test(s.s)); j--) { // entre riegos, sin riego en medio
         const b = rec[j], a = rec[j - 1], ra = regado(a), rb = regado(b), h = (T(b) - T(a)) / MIN; if (ra === null || rb === null || Math.abs(ra - rb) > 5 * MIN || T(a) - ra < LIM.secaDesde * MIN || h < LIM.secaMin) continue;
-        const ds = difs(a, b), tr = ds.find((x) => x.p === 30); if (ds.some((x) => x.p < 30 && x.d <= -LIM.cambio)) out.senales.push({ s: tr && tr.d >= LIM.duda ? "redis" : "seca", detalle: `en ${f(h / 60)} horas sin regar: ${dice(ds)}${vecinos(a, b)}` });
+        const ds = difs(a, b), tr = ds.find((x) => x.p === 30); if (ds.some((x) => x.p < 30 && x.d <= -LIM.cambio)) out.senales.push({ s: tr && tr.d >= LIM.duda ? "redis" : "seca", ds, detalle: `en ${f(h / 60)} horas sin regar: ${dice(ds)}${vecinos(a, b)}` });
       }
       // entre visitas de distintos días, solo en el mismo hoyo
       const pre = ok.filter((x) => { const n = (T(u) - T(x)) / 864e5; return x.punto === u.punto && n >= 1 && n <= LIM.anterior; }).reverse(), a = ru === null ? null : pre.find((x) => regado(x) !== null && mismoRato(x, u));
       if (a) { const ds = difs(a, u); if (ds.length >= 2) { const b = ds.filter((x) => x.d <= -LIM.cambio).length, s = ds.filter((x) => x.d >= LIM.cambio).length, n = Math.round((T(u) - T(a)) / 864e5);
-        out.senales.push({ s: b && s ? "mixta" : b >= 2 ? "baja" : s >= 2 ? "sube" : b || s || ds.some((x) => grado(x.d)) ? "duda" : "igual", detalle: `contra hace ${n} ${n === 1 ? "día" : "días"}: ${dice(ds)}` }); } }
+        out.senales.push({ s: b && s ? "mixta" : b >= 2 ? "baja" : s >= 2 ? "sube" : b || s || ds.some((x) => grado(x.d)) ? "duda" : "igual", ds, detalle: `contra hace ${n} ${n === 1 ? "día" : "días"}: ${dice(ds)}` }); } }
       out.senales.sort((p, q) => ORDEN.indexOf(p.s) - ORDEN.indexOf(q.s));
-      if (!out.senales.length) out.falta = dudosa(v[v.length - 1]) ? DUDA : pronto ? `la medición se hizo antes de ${LIM.espera} minutos desde que terminó el riego` : ru === null ? "falta anotar la hora en que terminó el último riego" : !pre.length ? "falta otra medición comparable: el mismo punto otro día, o un antes y después del riego" : !a ? "las mediciones se hicieron a tiempos muy distintos desde el riego" : "faltan profundidades para comparar";
+      if (!out.senales.length) out.falta = dudosa(v[v.length - 1]) ? DUDA : pronto ? `la medición se hizo antes de ${LIM.espera} minutos desde que terminó el riego` : ru === null ? HORA : !pre.length ? "falta otra medición comparable: el mismo punto otro día, o un antes y después del riego" : !a ? "las mediciones se hicieron a tiempos muy distintos desde el riego" : "faltan profundidades para comparar";
       sitios.push(out);
     }
     return { sitios: sitios.sort((a, b) => (a.en < b.en ? 1 : -1)) };
@@ -72,19 +72,36 @@ window.FPOrientacion = (function () {
     poco: () => "No se detectó avance bajo 10 cm", llega: () => "Posible avance del agua bajo 10 cm", nada: () => "No se distingue el efecto del riego", seca: () => "Baja de humedad entre riegos", redis: () => "Baja arriba y sube a 30 cm", mixta: () => "Cambió distinto según la profundidad", duda: () => "Cambio dudoso: repetir la medición",
     baja: (d) => ({ 1: "Evaluar aumento del riego", 0: "El suelo se seca sin más demanda: revisar el riego", "-1": CONTRA })[d], igual: (d) => ({ 1: "Subió la demanda, sin cambio distinguible en el suelo", 0: "Mantener el riego", "-1": "Bajó la demanda, sin cambio distinguible en el suelo" })[d],
     sube: (d) => ({ 1: CONTRA, 0: "Se acumula humedad: revisar riego y drenaje", "-1": "Evaluar reducción del riego" })[d] };
-  const ACCION = { poco: (d, z) => `${d === 1 ? "Si se repite en otro punto, evaluar pulsos más largos. " : ""}No vale si 20 o 30 cm ya estaban muy húmedos o si cambió la distancia al gotero.${z.rep ? " Es la segunda lectura del después." : " Conviene medir de nuevo 1 a 2 horas después."}`, nada: () => "Repite la medición y revisa que el gotero haya regado ese punto.", seca: () => "Revisar drenaje, redistribución o consumo. Si se repite y no es drenaje, evaluar pulsos más seguidos.", redis: () => "Apunta a que el agua se redistribuyó, no a consumo.", igual: (d) => (d === 0 ? "" : "Volver a medir para confirmar.") };
+  /* En pantalla van cuatro líneas: orientación (TITULO), motivo, acción y confirmar. El resto queda en «Fundamentos y metodología». */
+  const MIDE = "humedad a 10, 20 y 30 cm", OTRO = "en otro punto del sector", REPITE = "repetir la medición", ESPERA = "no cambiar el riego todavía";
+  const HACER = {
+    baja: (d) => ({ 1: ["revisar la frecuencia de pulsos", OTRO], 0: ["revisar riego y drenaje", OTRO] })[d] || [ESPERA, REPITE],
+    sube: (d) => ({ "-1": ["revisar el aporte diario", OTRO], 0: ["revisar riego y drenaje", OTRO] })[d] || [ESPERA, REPITE],
+    igual: (d) => (d === 0 ? ["mantener", MIDE + " en la próxima visita"] : ["mantener y volver a medir", MIDE]),
+    poco: (d, z) => [d === 1 ? "evaluar pulsos más largos, si se repite en otro punto" : "no alargar el pulso por ahora", `${z.rep ? "en otro punto" : "medir de nuevo en 1 a 2 horas"}, a igual distancia del gotero`],
+    llega: () => ["no alargar el pulso por ahora", OTRO], nada: () => ["revisar que el gotero haya regado ese punto", REPITE],
+    seca: () => ["revisar drenaje, redistribución o consumo", "repetir entre riegos"], redis: () => [ESPERA + ": el agua bajó", "humedad a 30 cm antes del próximo riego"],
+    mixta: () => [ESPERA, REPITE], duda: () => [ESPERA, REPITE] };
+  const HORA = "falta anotar la hora en que terminó el último riego";
+  /* «10 cm +9,0 · 20 y 30 cm sin cambio» */
+  const breve = (ds) => { const g = new Map(); for (const x of ds) { const c = ["sin cambio", "dudoso", `${x.d > 0 ? "+" : "−"}${f(Math.abs(x.d))}`][grado(x.d)]; g.set(c, (g.get(c) || []).concat(x.p)); } return [...g].map(([c, p]) => `${y(p)} cm ${c}`).join(" · "); };
   /* x = { et0: [{i, v}], rad: [{i, v}], dpv: [{i, v}], lejos, sinEstacion, conjuntos, ahora }; i > 0 es pronóstico */
   function orientar(x) {
     const D = x.sinEstacion ? { falta: "este predio no tiene una estación con ET0 medida" } : comparar(x.et0, LIM.et0), S = suelo(x.conjuntos || [], x.ahora), o = { demanda: D, puntos: [], texto: "", falta: "" };
     const d = D.falta || x.lejos ? null : D.signo;
-    for (const s of S.sitios || []) o.puntos.push(s.falta ? s : { ...s, titulos: [...new Set(s.senales.map((z) => TITULO[z.s](d)).filter(Boolean))], detalle: s.senales.map((z) => z.detalle).join("; "), accion: s.senales.filter((z) => ACCION[z.s]).map((z) => ACCION[z.s](d, z))[0] || "" });
-    const con = o.puntos.filter((p) => !p.falta && p.titulos.length);
+    for (const s of S.sitios || []) {
+      const zs = s.senales.map((z) => ({ ...z, t: TITULO[z.s](d) })).filter((z) => z.t), z = zs[0];
+      o.puntos.push(s.falta ? s : { ...s, titulos: [...new Set(zs.map((q) => q.t))], detalle: s.senales.map((q) => q.detalle).join("; "), breve: z ? breve(z.ds) : "", hacer: z ? HACER[z.s](d, z) : null });
+    }
+    const con = o.puntos.filter((p) => !p.falta && p.titulos.length), uno = con.length === 1 ? con[0] : null, avisos = [];
     o.titulo = D.falta ? "Sin orientación por clima" : D.signo > 0 ? "Subió la demanda de agua" : D.signo < 0 ? "Bajó la demanda de agua" : "Demanda de agua estable"; o.signo = D.falta ? null : D.signo;
-    if (con.length === 1) { o.titulo = `${con[0].lugar}: ${con[0].titulos[0]}`; o.confirmado = true; }
-    o.texto = D.falta ? `No se puede comparar la demanda: ${D.falta}.` : x.lejos ? "La estación está lejos: sirve de referencia, no para orientar el riego de este predio." :
-      con.length ? (D.signo > 0 ? "La demanda del aire subió." : D.signo < 0 ? "La demanda del aire bajó." : "La demanda del aire está estable.") + " Es una orientación: antes de cambiar el riego, confirma en más de un punto." :
-      D.signo > 0 ? "Revisa el aporte diario de agua. Considera pulsos más seguidos solo si se confirma que bajó la humedad en las raíces." : D.signo < 0 ? "Revisa si el aporte diario sigue siendo necesario. Considera reducirlo solo si se confirma que se acumula humedad." : "El clima no da motivo para cambiar el riego.";
-    if (!con.length) { const m = S.falta || (o.puntos[0] ? `${o.puntos[0].lugar}: ${o.puntos[0].falta || "sin demanda no se puede interpretar"}` : ""); o.falta = `Falta confirmar con FitoPocket: ${m}.`; }
+    [o.accion, o.confirmar] = d === null || d ? ["medir antes de cambiar el riego", MIDE] : ["mantener: el clima no pide cambios", MIDE];
+    if (uno) { o.titulo = `${uno.lugar}: ${uno.titulos[0]}`; o.confirmado = true; [o.accion, o.confirmar] = uno.hacer; o.humedad = uno.breve; if (uno.titulos[1]) avisos.push(`También: ${uno.titulos.slice(1).join("; ").toLowerCase()}`); }
+    else if (con.length) [o.accion, o.confirmar] = ["revisar cada punto antes de cambiar el riego", OTRO];
+    if (D.falta) avisos.push(x.sinEstacion ? "Sin estación con demanda medida" : "Datos de la estación atrasados o incompletos"); else if (x.lejos) avisos.push("Estación lejana: solo referencia");
+    if (o.puntos.some((p) => p.falta === DUDA)) avisos.push("Medición dudosa: hay más de una lectura a 10 cm");
+    if (!con.length) { const m = S.falta || (o.puntos[0] ? `${o.puntos[0].lugar}: ${o.puntos[0].falta || "sin demanda no se puede interpretar"}` : ""); o.falta = `Falta confirmar con FitoPocket: ${m}.`; if (o.puntos.some((p) => p.falta === HORA)) avisos.push("Falta la hora en que terminó el riego"); }
+    o.avisos = avisos; o.texto = D.falta ? `No se puede comparar la demanda: ${D.falta}.` : x.lejos ? "La estación está lejos: sirve de referencia, no para orientar el riego de este predio." : "";
     const fut = (x.et0 || []).filter((z) => z.i >= 1 && z.i <= 3 && esNum(z.v)).map((z) => z.v); if (!D.falta && !x.lejos && fut.length === 3) { const m = prom(fut), e = m - D.ahora; o.pron = { v: m, dice: e >= LIM.pron ? "podría seguir subiendo" : e <= -LIM.pron ? "podría bajar" : "sin cambio claro" }; }
     if (!D.falta) { const r = comparar(x.rad || [], 0), v = comparar(x.dpv || [], 0); if (!r.falta) o.rad = r; if (!v.falta) o.dpv = v; }
     return o;

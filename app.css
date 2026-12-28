@@ -199,6 +199,7 @@ details.visita-ant{margin-top:10px;border:1px solid var(--line);border-radius:10
 .tabla-cl thead th{font-size:13px;color:var(--muted)}
 .tabla-cl small{display:block;font-size:12px;color:var(--muted)}
 .tabla-cl.dias th,.tabla-cl.dias td{white-space:nowrap}
+.tabla-cl.dias small{white-space:normal}
 
 /* mediciones de suelo (0012) */
 .suelo label{display:flex;flex-direction:column;gap:4px;font-size:15px}
@@ -246,8 +247,6 @@ details.visita-ant{margin-top:10px;border:1px solid var(--line);border-radius:10
 .tend .selp{fill:var(--ink);stroke:var(--bg);stroke-width:2}
 .punto{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--soil)}
 [data-c="orientacion"]{border:1px solid var(--line);border-left:5px solid var(--leaf);border-radius:10px;padding:10px 12px}
-.titular{font-size:21px;font-weight:700;line-height:1.25}
-.cifras{display:flex;gap:18px}
-.cifras p{flex:1;font-size:14px}
-.cifras b{font-size:24px;font-variant-numeric:tabular-nums}
-.cifras small{display:block;color:var(--muted);font-size:13px}
+.titular{font-size:22px;font-weight:700;line-height:1.25}
+[data-c="breve"]{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.motivo b{font-size:24px;font-variant-numeric:tabular-nums}
