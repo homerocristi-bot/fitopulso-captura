@@ -4,7 +4,7 @@
    llevan su usuario en la clave, se borran al salir, y en este teléfono no puede entrar otra persona sin borrar sus datos.
    El predio y el sector son los mismos elegidos arriba para la captura (una sola elección). */
 (function () {
-  const VERSION = "central 2026.12.27-u17";
+  const VERSION = "central 2026.12.28-u18";
   const API = FPSesion.API_BASE, CLAVE = FPSesion.CLAVE_PUBLICA; // clave publicable del proyecto (no secreta)
   const $ = (id) => document.getElementById(id);
   const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -167,6 +167,7 @@
     { id: "pendientes", nombre: "Pendientes" },
     { id: "visitas", nombre: "Visitas" },
     { id: "analisis", nombre: "Análisis" },
+    { id: "clima", nombre: "Clima" }, // exterior; todo en clima.js
     { id: "documentos", nombre: "Informes" }, // id antiguo: así se recuerda la pestaña elegida
   ];
   let fichaAct = null, lineaAct = [], enAct = null, consultasAct = [], aplicadoAct = [];
@@ -217,8 +218,9 @@
     panel = id; localStorage.setItem("fp-central-panel", id);
     for (const b of document.querySelectorAll("#cePaneles [data-panel]")) b.setAttribute("aria-selected", b.dataset.panel === id);
     const el = $("cePanel"); if (!el) return;
-    ({ pendientes: panelPendientes, visitas: panelVisitas, analisis: panelAnalisis, documentos: panelDocumentos }[id] || panelPendientes)(el);
+    ({ pendientes: panelPendientes, visitas: panelVisitas, analisis: panelAnalisis, clima: panelClima, documentos: panelDocumentos }[id] || panelPendientes)(el);
   }
+  const panelClima = (el) => { const p = predioAct(); FPClima.mostrar(el, p && { id: p.id, nombre: p.nombre || p.codigo }); };
   /* Lo aplicado va aparte de lo recomendado y con su etiqueta: una declaración del encargado no es una aplicación comprobada. */
   const cuanto = (a) => esc(a.estado) + (a.cantidad ? `: ${esc(a.cantidad)}` : "");
   const aplicadoHtml = (a) => `<div class="item"><span><b>${cuanto(a)}</b> ${st(a.clase)}</span><span>${esc((a.texto || "").slice(0, 260))}</span>` +

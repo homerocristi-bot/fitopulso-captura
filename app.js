@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.27-u17";
+const VERSION = "2026.12.28-u18";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -1571,5 +1571,5 @@ openDB().then(async (d) => {
   render(); net().then(autoSync); avisoProteccion(); iniciarGps(); setInterval(() => programarAutoRespaldo(1000), 600000);
   try { navigator.storage?.persist?.(); } catch (e) {}
 }).catch((e) => { $("fatal").hidden = false; $("fatal").textContent = "Este navegador no permite guardar datos aquí (" + (e?.message || e) + "). No uses esta vista para capturar."; $("guardar").disabled = true; });
-window.__fp = { recibir, recogerCompartido, abrir: openReg, lugaresDe, elegir, fichaDesdeBase, combinarFicha, sel: () => ({ predio: state.predio, sector: state.sector }), autoRespaldo, transitoRevisar: async () => { await revisarLlegadaPC(await getAj(LLAVE_T, "")); render(); }, transitoCola: () => getAj(COLA_T, []), ficha: () => FICHA, allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), revisarLugar, diaLocal, grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura };
+window.__fp = { recibir, lugares: lugaresConocidos, recogerCompartido, abrir: openReg, lugaresDe, elegir, fichaDesdeBase, combinarFicha, sel: () => ({ predio: state.predio, sector: state.sector }), autoRespaldo, transitoRevisar: async () => { await revisarLlegadaPC(await getAj(LLAVE_T, "")); render(); }, transitoCola: () => getAj(COLA_T, []), ficha: () => FICHA, allRegs, getOrig, sha, crearPaquete, verificarLocal, VERSION, captura: () => getAj(CAPTURA, null), revisarLugar, diaLocal, grabacion: () => getAj(GRAB, null), esperar: () => guardandoCaptura };
 })();

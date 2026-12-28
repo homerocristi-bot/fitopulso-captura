@@ -35,6 +35,7 @@
     <select id="predio" aria-label="Predio"></select>
     <div class="chips" id="sectores" role="group" aria-label="Sector"></div>
     <p class="note">Toca uno o varios. Si al dictar nombras otro, vale lo que dices.</p>
+    <button type="button" class="b" id="clima">🌤 Clima del predio</button>
   </section>
 
   <section class="card" aria-labelledby="h-central" id="secCentral">
@@ -189,6 +190,10 @@
 </div>
 
 <dialog id="dlg"><div class="in" id="dlgIn"></div></dialog>
+<dialog id="dlgClima" aria-label="Clima del predio"><div class="in">
+  <button type="button" class="b p" id="climaCerrar">← Volver a la captura</button>
+  <div id="climaIn"></div>
+</div></dialog>
 <dialog id="dlgCam"><div class="in">
   <video id="camVideo" playsinline muted autoplay></video>
   <div class="row"><button class="b p" id="camTomar">Tomar foto</button><button class="b" id="camCerrar">Cerrar</button></div>
@@ -207,6 +212,7 @@
 <script src="app.js"></script>
 <script src="sesion.js"></script>
 <script src="analisis.js"></script>
+<script src="clima.js"></script>
 <script src="central.js"></script>
 <script src="respuestas.js"></script>
 </body>

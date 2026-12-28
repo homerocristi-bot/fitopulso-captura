@@ -37,7 +37,7 @@ async function servir(c) {
   const vc = await p.textContent("#verCorta"); const V = (fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8").match(/-u(\d+)";/) || [])[1];
   ok(vc === "Versión " + V && await p.isVisible("#verCorta"), "0 el número de versión se ve arriba sin buscarlo (" + vc + ")");
   const botones = await p.$$eval("#cePaneles [data-panel]", (x) => x.map((e) => e.textContent.trim()));
-  ok(botones.join("|") === "Pendientes|Visitas|Análisis|Informes", "1 la ficha tiene cuatro botones: Pendientes, Visitas, Análisis e Informes (" + botones.join(", ") + ")");
+  ok(botones.join("|") === "Pendientes|Visitas|Análisis|Clima|Informes", "1 la ficha tiene cinco botones: Pendientes, Visitas, Análisis, Clima e Informes (" + botones.join(", ") + ")");
   ok(!/Resumen|Línea de tiempo|previsto/.test(await p.textContent("#cePaneles")), "2 ya no están Resumen, Línea de tiempo, Informes ni Chat");
   ok(await p.getAttribute('#cePaneles [data-panel="pendientes"]', "aria-selected") === "true", "3 abre en Pendientes");
 
@@ -55,6 +55,12 @@ async function servir(c) {
   ok(!/plantas delgadas\)/.test(nuevo), "11 el informe reemplazado no aparece como novedad");
   ok(/PRUEBA N\.º 2 · Versión 2/.test(nuevo), "12 el informe con número muestra su código");
   await foto("pendientes.png");
+
+  // Clima: el mismo panel de clima.js, con el predio de la ficha (sin punto conocido no consulta a nadie)
+  await abrir("clima"); t = await panelTxt();
+  ok(/Clima exterior · PRUEBA/.test(t) && /Falta saber dónde está este predio/.test(t) && /Adentro: sin medición/.test(t), "12b Clima abre en la ficha con el predio elegido y sin inventar ubicación");
+  await p.click('#ceLugares [data-l="s-L2"]'); await p.waitForSelector("#cePanel .clima"); ok(/PRUEBA/.test(await panelTxt()) && await p.evaluate(() => window.__fp.sel().sector) === "s-L2", "12c al elegir un sector el clima sigue siendo el del predio");
+  await p.click(`#ceLugares [data-l="${PRED.id}"]`); await p.waitForSelector("#cePanel .clima");
 
   // Visitas
   await abrir("visitas"); t = await panelTxt();

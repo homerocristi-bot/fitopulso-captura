@@ -78,6 +78,9 @@ jobs:
       - name: Botón «Medir con FitoPocket» (abre Chrome) y actualización con capturas pendientes
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/medir.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/medir"
+      - name: Panel «Clima» (exterior, sin señal, máxima vs hora fija, predio correcto, regreso a la captura)
+        if: success() || failure()   # cada prueba corre aunque falle una anterior
+        run: node pruebas/clima.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/clima"
       - name: Consultas recibidas (WhatsApp, teléfono, correo) desde teléfono y computador
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/consultas.cjs "$RUNNER_TEMP/consultas"

@@ -45,12 +45,17 @@ Este repositorio es público: **no contiene predios ni datos reales**. Los predi
 - Sincronización opcional con un servidor que cumple el contrato de `sync.js` (referencia: `servidor/servidor-prueba.mjs`).
 - Transcripción con Whisper local en un PC: `herramientas/transcribir_paquete.py` agrega la transcripción al paquete y la app la reimporta.
 
+- **Clima** (`clima.js`, 2026.12.28-u18): panel de la ficha y botón «Clima del predio» en la captura. Pronóstico exterior de MET Norway directo desde el
+  teléfono (respeta su `Expires`, queda guardado para verlo sin señal), estaciones medidas desde un archivo privado `fitopulso-clima-v1` (nunca en este
+  repositorio), clima modelado de NASA POWER a pedido y fase lunar como dato de calendario. No escribe en la base ni toca los registros.
+
 ## Probar
 ```
 python3 -m http.server 8080          # servir la app
 node pruebas/e2e.cjs                 # prueba de extremo a extremo (Playwright + Chromium, micrófono y cámara simulados)
 node pruebas/d2.cjs <dir-version-anterior> [salida]   # ficha, contexto por archivo y actualización sin perder datos
 node pruebas/toque.cjs <dir-version-anterior> [salida]  # evento de un toque, anulación, sin GPS/señal, respaldo y recuperación
+node pruebas/clima.cjs <dir-version-anterior> [salida]  # panel «Clima» con proveedores simulados
 node pruebas/medir.cjs <dir-version-anterior> [salida]  # botón «Medir con FitoPocket» (abre Chrome) y actualización con capturas pendientes
 node pruebas/transito.cjs [salida]   # respaldo automático cifrado con clave y tránsito de prueba
 node pruebas/casos-reales.cjs        # reglas de tomate con los dictados reales transcritos (sin audio ni foto)

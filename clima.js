@@ -1,0 +1,211 @@
+/* Panel «Clima» (instrucción 0011, FC-INT-2): clima EXTERIOR del predio elegido, para mirar durante la visita sin salir de la captura.
+   - Pronóstico: MET Norway (CC BY 4.0), directo desde el teléfono, sin cuenta. Se respeta su «Expires»: no se repite antes la consulta.
+   - Observado: estaciones cercanas, en un archivo «fitopulso-clima-v1» que prepara FitoClima y se carga una vez (solo queda en el teléfono).
+   - Modelado: NASA POWER (~50 km), a pedido, solo como orientación.
+   - Luna: fases calculadas de antemano (tabla LUNAS). Es un dato de calendario: no lleva ninguna recomendación.
+   Todo queda bajo el prefijo «fp-central», que se borra al salir de la sesión. No escribe en la base ni toca los registros.
+   Reglas: nunca se llama «interior» a un dato exterior, ni «máxima» a la temperatura de una hora fija; lo que falta se dice, no se pone 0. */
+window.FPClima = (function () {
+  "use strict";
+  const TZ = "America/Santiago", MET = "https://api.met.no/weatherapi/locationforecast/2.0/compact", POWER = "https://power.larc.nasa.gov/api/temporal/daily/point";
+  const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const esNum = (x) => typeof x === "number" && isFinite(x);
+  const f = (x, d = 0) => (esNum(x) ? x.toLocaleString("es-CL", { minimumFractionDigits: d, maximumFractionDigits: d }) : "sin dato");
+  const diaLocal = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: TZ });
+  const horaLocal = (t) => +new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date(t));
+  const cuando = (t) => new Date(t).toLocaleString("es-CL", { timeZone: TZ, weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const diaTxt = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("es-CL", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+  const enChile = (p) => !!p && esNum(p.lat) && esNum(p.lon) && p.lat >= -56 && p.lat <= -17 && p.lon >= -76 && p.lon <= -66;
+  const km = (a, b) => { const r = Math.PI / 180, h = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
+  /* «Sed» del aire a una hora: presión de vapor a saturación (Tetens, FAO-56) por lo que le falta a la humedad de esa misma hora. */
+  const dpv = (T, H) => (esNum(T) && esNum(H) ? 0.6108 * Math.exp(17.27 * T / (T + 237.3)) * (1 - Math.min(100, Math.max(0, H)) / 100) : null);
+
+  /* ---- lo guardado en este teléfono (por persona y predio) ---- */
+  const quien = () => { try { return (window.FPSesion && FPSesion.usuario()) || "sin-sesion"; } catch (e) { return "sin-sesion"; } };
+  const k = (que, id) => `fp-central:clima:${quien()}:${que}:${id}`;
+  const memoria = new Map(); // si el almacenamiento está lleno, al menos dura mientras la app está abierta
+  const leer = (que, id) => { const c = k(que, id); try { const v = localStorage.getItem(c); if (v) return JSON.parse(v); } catch (e) {} return memoria.get(c) || null; };
+  const guardar = (que, id, v) => { const c = k(que, id); memoria.set(c, v); try { localStorage.setItem(c, JSON.stringify(v)); return true; } catch (e) { return false; } };
+
+  /* ---- dónde: coordenada confirmada de la ficha > la que eligió la persona > GPS de sus registros > la provisional del archivo ---- */
+  async function punto(id) {
+    let conocidos = {}; try { conocidos = (window.__fp && window.__fp.lugares && await window.__fp.lugares()) || {}; } catch (e) {}
+    const c = conocidos[id], mio = leer("punto", id), a = leer("archivo", id);
+    if (c && c.fuente === "ficha" && enChile(c)) return { lat: c.lat, lon: c.lon, modo: "ficha", texto: "coordenada de la ficha del predio" };
+    if (enChile(mio) && !(id === "otro" && diaLocal(mio.en) !== diaLocal(Date.now()))) return mio; // «Otro predio» cambia cada día
+    if (c && enChile(c)) return { lat: c.lat, lon: c.lon, modo: "registros", texto: `provisional: centro de ${c.n} capturas con GPS de este predio, sin confirmar` };
+    if (a && enChile(a.punto)) return { lat: a.punto.lat, lon: a.punto.lon, modo: "archivo", texto: `${a.punto.estado === "confirmado" ? "confirmada" : "provisional"}${esNum(a.punto.error_km) ? `, puede estar corrida unos ${f(a.punto.error_km)} km` : ""}${a.punto.procedencia ? " (" + a.punto.procedencia + ")" : ""}` };
+    return null;
+  }
+  const mismo = (a, b) => !!a && !!b && a.lat.toFixed(4) === b.lat.toFixed(4) && a.lon.toFixed(4) === b.lon.toFixed(4);
+
+  /* ---- fuentes ---- */
+  async function pedir(url) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+    try {
+      let r; try { r = await fetch(url, { signal: c.signal, credentials: "omit" }); } catch (e) { throw new Error(c.signal.aborted ? "no respondió a tiempo" : navigator.onLine ? "no se pudo conectar" : "sin señal"); }
+      if (!r.ok) throw new Error(r.status === 429 ? "pide esperar antes de consultar de nuevo" : `respondió con un error (${r.status})`);
+      let d; try { d = await r.json(); } catch (e) { throw new Error(c.signal.aborted ? "no respondió a tiempo" : "envió una respuesta que no se entiende"); }
+      return { d, expira: Date.parse(r.headers.get("expires") || "") };
+    } finally { clearTimeout(t); }
+  }
+  const falló = new Map(); // tras una falla, las consultas automáticas esperan 5 minutos
+  const enVuelo = new Map();
+  function pronostico(id, p) {
+    const c = leer("pron", id); if (c && mismo(c.punto, p) && Date.now() < c.expira) return Promise.resolve(c);
+    const q = `${k("pron", id)}|${p.lat.toFixed(4)},${p.lon.toFixed(4)}`; if (enVuelo.has(q)) return enVuelo.get(q);
+    const x = (async () => {
+      const { d, expira } = await pedir(`${MET}?lat=${p.lat.toFixed(4)}&lon=${p.lon.toFixed(4)}`);
+      const s = d && d.properties && d.properties.timeseries; if (!Array.isArray(s) || !s.length) throw new Error("envió una respuesta sin datos");
+      const n = (v) => (esNum(v) ? v : null);
+      const horas = s.map((h) => { const i = ((h.data || {}).instant || {}).details || {}, u = h.data.next_1_hours, seis = h.data.next_6_hours, ll = (u || seis || {}).details || {};
+        return { t: h.time, T: n(i.air_temperature), H: n(i.relative_humidity), v: n(i.wind_speed), ll: n(ll.precipitation_amount) }; });
+      const v = { en: new Date().toISOString(), punto: { lat: p.lat, lon: p.lon }, emitido: (d.properties.meta || {}).updated_at || null, altitud: n(((d.geometry || {}).coordinates || [])[2]), expira: expira > Date.now() ? expira : Date.now() + 36e5, horas };
+      guardar("pron", id, v); falló.delete(q); return v;
+    })();
+    enVuelo.set(q, x); x.catch(() => falló.set(q, Date.now())).finally(() => enVuelo.delete(q)); return x;
+  }
+  /* Un día tiene «máxima» solo si hay pronóstico hora a hora entre las 10 y las 20 h. Si no, se muestra la hora más cercana a las 15 h, con su hora. */
+  function porDia(horas, ahora = Date.now()) {
+    const g = new Map(); for (const h of horas) { if (Date.parse(h.t) < ahora - 36e5) continue; const d = diaLocal(h.t); if (!g.has(d)) g.set(d, []); g.get(d).push({ ...h, h: horaLocal(h.t), dpv: dpv(h.T, h.H) }); }
+    const out = [];
+    for (const [dia, xs0] of g) {
+      const xs = xs0.filter((x) => x.T !== null); if (!xs.length) continue;
+      const hs = new Set(xs.map((x) => x.h)), desde = xs[0].h, faltan = [...Array(11)].map((_, i) => i + 10).filter((h) => h >= desde && !hs.has(h));
+      const lluvia = xs0.some((x) => x.ll !== null) ? xs0.reduce((a, x) => a + (x.ll || 0), 0) : null;
+      if (!faltan.length && desde <= 20) { const m = xs.reduce((a, b) => (b.T > a.T ? b : a)); out.push({ dia, tipo: desde <= 10 ? "maxima" : "resto", desde, T: m.T, hora: m.h, H: m.H, dpv: m.dpv, lluvia }); }
+      else { const m = xs.reduce((a, b) => (Math.abs(b.h - 15) < Math.abs(a.h - 15) ? b : a)); if (Math.abs(m.h - 15) <= 3) out.push({ dia, tipo: "hora", T: m.T, hora: m.h, H: m.H, dpv: m.dpv, lluvia }); }
+    }
+    return out;
+  }
+  async function modelado(id, p) {
+    const c = leer("modelo", id), hoy = diaLocal(Date.now()); if (c && mismo(c.punto, p) && c.dia === hoy) return c;
+    const ymd = (n) => new Date(Date.parse(hoy + "T12:00:00Z") - n * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
+    const { d } = await pedir(`${POWER}?parameters=T2M_MAX,T2M_MIN,RH2M,ALLSKY_SFC_SW_DWN&community=AG&longitude=${p.lon.toFixed(2)}&latitude=${p.lat.toFixed(2)}&start=${ymd(30)}&end=${ymd(1)}&format=JSON`);
+    const P = (d.properties || {}).parameter; if (!P || !P.T2M_MAX) throw new Error("envió una respuesta sin datos");
+    const dias = Object.keys(P.T2M_MAX).sort(), val = (n, x) => { const v = (P[n] || {})[x]; return esNum(v) && v > -900 ? v : null; };
+    const tramos = [0, 10, 20].map((i) => { const ds = dias.slice(i, i + 10), med = (n) => { const v = ds.map((x) => val(n, x)).filter((x) => x !== null); return { m: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null, n: v.length }; };
+      return { desde: ds[0], hasta: ds[ds.length - 1], dias: ds.length, tmax: med("T2M_MAX"), tmin: med("T2M_MIN"), hr: med("RH2M"), rad: med("ALLSKY_SFC_SW_DWN") }; }).filter((x) => x.dias);
+    const v = { en: new Date().toISOString(), dia: hoy, punto: { lat: p.lat, lon: p.lon }, tramos }; guardar("modelo", id, v); return v;
+  }
+
+  /* ---- archivo de FitoClima: { formato: "fitopulso-clima-v1", generado, predios: [{ predio_id, punto, estaciones, periodos, dias_calor, poca_luz, sesgo_pronostico, limites, fuentes }] } ---- */
+  function cargarArchivo(txt) {
+    let d; try { d = JSON.parse(txt); } catch (e) { throw new Error("El archivo no se puede leer."); }
+    if (!d || d.formato !== "fitopulso-clima-v1" || !Array.isArray(d.predios) || !d.predios.length) throw new Error("No es un archivo de clima de FitoPulso.");
+    for (const p of d.predios) { if (!p || !p.predio_id || (p.punto && !enChile(p.punto)) || (p.periodos && !Array.isArray(p.periodos))) throw new Error("El archivo de clima está incompleto; no se cargó nada."); }
+    for (const p of d.predios) if (!guardar("archivo", p.predio_id, { ...p, generado: d.generado || null })) throw new Error("No queda espacio en el teléfono para guardarlo.");
+    return d.predios.map((p) => p.predio_id);
+  }
+
+  /* ---- Luna: fases principales en hora universal (Astronomy Engine 2.1.19; cotejadas con PyEphem, diferencia máxima 45 s) ---- */
+  const LUNAS = [[3,"2026-12-01T06:09Z"],[0,"2026-12-09T00:52Z"],[1,"2026-12-17T05:43Z"],[2,"2026-12-24T01:28Z"],[3,"2026-12-30T19:00Z"],[0,"2027-01-07T20:25Z"],[1,"2027-01-15T20:35Z"],[2,"2027-01-22T12:17Z"],[3,"2027-01-29T10:56Z"],[0,"2027-02-06T15:56Z"],[1,"2027-02-14T07:59Z"],[2,"2027-02-20T23:24Z"],[3,"2027-02-28T05:17Z"],[0,"2027-03-08T09:30Z"],[1,"2027-03-15T16:25Z"],[2,"2027-03-22T10:44Z"],[3,"2027-03-30T00:54Z"],[0,"2027-04-06T23:51Z"],[1,"2027-04-13T22:57Z"],[2,"2027-04-20T22:27Z"],[3,"2027-04-28T20:18Z"],[0,"2027-05-06T10:59Z"],[1,"2027-05-13T04:44Z"],[2,"2027-05-20T10:59Z"],[3,"2027-05-28T13:58Z"],[0,"2027-06-04T19:40Z"],[1,"2027-06-11T10:56Z"],[2,"2027-06-19T00:45Z"],[3,"2027-06-27T04:54Z"],[0,"2027-07-04T03:02Z"],[1,"2027-07-10T18:39Z"],[2,"2027-07-18T15:45Z"],[3,"2027-07-26T16:55Z"],[0,"2027-08-02T10:05Z"],[1,"2027-08-09T04:54Z"],[2,"2027-08-17T07:29Z"],[3,"2027-08-25T02:27Z"],[0,"2027-08-31T17:41Z"],[1,"2027-09-07T18:31Z"],[2,"2027-09-15T23:04Z"],[3,"2027-09-23T10:21Z"],[0,"2027-09-30T02:36Z"],[1,"2027-10-07T11:48Z"],[2,"2027-10-15T13:47Z"],[3,"2027-10-22T17:29Z"],[0,"2027-10-29T13:37Z"],[1,"2027-11-06T08:00Z"],[2,"2027-11-14T03:26Z"],[3,"2027-11-21T00:48Z"],[0,"2027-11-28T03:24Z"],[1,"2027-12-06T05:22Z"],[2,"2027-12-13T16:09Z"],[3,"2027-12-20T09:11Z"],[0,"2027-12-27T20:12Z"],[1,"2028-01-05T01:41Z"],[2,"2028-01-12T04:03Z"],[3,"2028-01-18T19:26Z"],[0,"2028-01-26T15:13Z"]];
+  const FASE = ["Luna nueva", "cuarto creciente", "luna llena", "cuarto menguante"], ENTRE = ["creciente", "creciente, más de la mitad", "menguante, más de la mitad", "menguante"];
+  function luna(ahora = Date.now()) {
+    let i = -1; while (i + 1 < LUNAS.length && Date.parse(LUNAS[i + 1][1]) <= ahora) i++;
+    if (i < 0 || i + 1 >= LUNAS.length) return null;
+    const [q, a] = LUNAS[i], [q2, b] = LUNAS[i + 1], ta = Date.parse(a), tb = Date.parse(b), ang = (q + (ahora - ta) / (tb - ta)) * Math.PI / 2;
+    const hoy = diaLocal(ahora), deHoy = diaLocal(tb) === hoy ? q2 : diaLocal(ta) === hoy ? q : null;
+    return { fase: deHoy !== null ? FASE[deHoy] : ENTRE[q], principal: deHoy !== null, iluminada: Math.round(50 * (1 - Math.cos(ang))), proxima: FASE[q2], proxima_en: b };
+  }
+
+  /* ---- pantalla ---- */
+  const tag = (t, c = "st0") => `<span class="st ${c}">${esc(t)}</span>`;
+  const May = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  function filaDia(d, hoy) {
+    const q = d.tipo === "hora" ? `a las ${d.hora} h` : d.tipo === "resto" ? `máxima prevista desde las ${d.desde} h` : `máxima, ${d.hora} h`;
+    return `<tr data-dia="${d.dia}" data-tipo="${d.tipo}"><th scope="row">${d.dia === hoy ? "Hoy" : esc(May(diaTxt(d.dia)))}</th><td><b>${f(d.T)}°</b><small>${q}</small></td><td>${f(d.H)}${esNum(d.H) ? " %" : ""}</td><td>${f(d.dpv, 1)}</td></tr>`;
+  }
+  const cabDia = '<thead><tr><th scope="col">Día</th><th scope="col">Temp. (°C)</th><th scope="col">Hum.</th><th scope="col">DPV (kPa)</th></tr></thead>';
+  const tabla = (cuerpo, cab) => `<table class="tabla-cl${cab === cabDia ? " dias" : ""}">${cab}<tbody>${cuerpo}</tbody></table>`;
+  const media = (nombre, xs, campo, d) => (xs.some((x) => esNum(campo(x))) ? `<tr><th scope="row">${nombre}</th>${xs.map((x) => `<td>${f(campo(x), d)}</td>`).join("")}</tr>` : "");
+  const rango = (a, b) => { const c = (d) => { const s = String(d); const x = /^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}` : s; return new Date(x + "T12:00:00Z").toLocaleDateString("es-CL", { timeZone: "UTC", day: "numeric", month: "short" }); }; return `${esc(c(a))} a ${esc(c(b))}`; };
+  function observadoHtml(a) {
+    if (!a || !(a.periodos || []).length) return '<p class="note">Sin mediciones de estaciones cargadas para este predio.</p>';
+    const xs = a.periodos, ult = xs.map((x) => String(x.hasta)).sort().pop(), viejo = Math.round((Date.parse(diaLocal(Date.now())) - Date.parse(ult)) / 864e5), dc = a.dias_calor || {}, peor = dc.peor || {}, est = (a.estaciones || []).filter((e) => Array.isArray(e.variables) && e.variables.length); // una estación sin variables usadas no se cita
+    return `<div data-c="observado"><p class="note">${tag("medido en estación", "st1")} Hasta el ${esc(diaTxt(ult))}${viejo > 3 ? ` (<b>hace ${viejo} días</b>)` : ""}. Promedios por día.</p>` +
+      tabla(media("Máxima (°C)", xs, (x) => x.tmax_media, 1) + media("Mínima (°C)", xs, (x) => x.tmin_media, 1) + media("Humedad (%)", xs, (x) => x.hr_media) + media("Radiación (MJ/m²)", xs, (x) => x.rad_mj, 1) + media("DPV 10–18 h (kPa), calculado", xs, (x) => x.dpv_10_18, 1) + media("ET0 (mm), calculada por la red", xs, (x) => x.et0_mm, 1),
+        `<thead><tr><th scope="col">Exterior</th>${xs.map((x) => `<th scope="col">${rango(x.desde, x.hasta)}</th>`).join("")}</tr></thead>`) +
+      (Array.isArray(dc.fechas) ? `<p class="note">Días de ${f(dc.umbral)} °C o más${dc.desde ? ` desde el ${esc(diaTxt(dc.desde))}` : ""}: <b>${dc.fechas.length}</b>${peor.fecha ? `; el más exigente, ${esc(diaTxt(peor.fecha))}: hasta ${f(peor.tmax, 1)} °C, humedad mínima ${f(peor.hr)} % y DPV hasta ${f(peor.dpv, 1)} kPa` : ""}.</p>` : "") +
+      (est.length ? `<p class="note">${est.map((e) => `<b>${esc(e.nombre || e.codigo)}</b>${esNum(e.km) ? `, a ${f(e.km, 1)} km` : ""}: ${esc(e.variables.join(", "))}`).join(" · ")}.</p>` : "") +
+      ((a.limites || []).length ? `<details class="more" data-d="limites"><summary>Límites de estas mediciones</summary>${a.limites.map((x) => `<p class="note">${esc(x)}</p>`).join("")}</details>` : "") + "</div>";
+  }
+  const modeladoHtml = (m) => tabla(media("Máxima (°C)", m.tramos, (x) => x.tmax.m, 1) + media("Mínima (°C)", m.tramos, (x) => x.tmin.m, 1) + media("Humedad (%)", m.tramos, (x) => x.hr.m) + media("Radiación (MJ/m²)", m.tramos, (x) => x.rad.m, 1),
+      `<thead><tr><th scope="col">Exterior</th>${m.tramos.map((x) => `<th scope="col">${rango(x.desde, x.hasta)}</th>`).join("")}</tr></thead>`) +
+    `<p class="note">${tag("modelo", "st0")} NASA POWER, cuadros de unos 50 km (radiación, unos 100 km): solo orienta, y suele suavizar el calor. Con dato en el último tramo: temperatura ${m.tramos[m.tramos.length - 1].tmax.n} de ${m.tramos[m.tramos.length - 1].dias} días, radiación ${m.tramos[m.tramos.length - 1].rad.n}. Consultado ${esc(cuando(m.en))}.</p>`;
+
+  function pintar(el, x) {
+    const { predio, p, c, a, error, cargando } = x, hoy = diaLocal(Date.now()), abiertos = [...el.querySelectorAll("details[open][data-d]")].map((d) => d.dataset.d);
+    const dias = c ? porDia(c.horas) : [], act = c && c.horas.filter((h) => Math.abs(Date.parse(h.t) - Date.now()) <= 36e5).sort((m, n) => Math.abs(Date.parse(m.t) - Date.now()) - Math.abs(Date.parse(n.t) - Date.now()))[0];
+    const L = luna(), lluvia = dias.slice(0, 3).filter((d) => d.lluvia >= 0.1), sinDato = dias.slice(0, 3).some((d) => d.lluvia === null), sesgo = a && a.sesgo_pronostico && a.sesgo_pronostico.texto;
+    const viejo = c && Date.now() >= c.expira;
+    const ubic = `<div class="row"><button class="b" data-c="gps">Usar el GPS de aquí</button></div><p class="note">Úsalo solo si estás en el predio.</p>
+      <form data-c="manual" class="row" onsubmit="return false"><input type="text" name="lat" placeholder="Latitud, ej.: −33,45" aria-label="Latitud"><input type="text" name="lon" placeholder="Longitud, ej.: −70,66" aria-label="Longitud"><button class="b">Usar estas coordenadas</button></form>
+      <label class="b">Cargar archivo de clima<input type="file" data-c="archivo" accept=".json,application/json"></label>`;
+    el.innerHTML = `<div class="clima"><h3>Clima exterior · ${esc(predio.nombre)}</h3>
+      <p class="note">Afuera del invernadero, para todo el predio. <b>Adentro: sin medición.</b></p>` +
+      (!p ? `<p data-c="sin-punto"><b>Falta saber dónde está este predio.</b> No tiene coordenada en la ficha ni capturas suficientes con GPS.</p>${ubic}` :
+        (error ? `<p class="err" data-c="error">MET Norway ${esc(error)}.${c ? " Se muestra la última consulta." : " Todavía no hay una consulta guardada de este predio."}</p>` : "") +
+        (cargando && !c ? '<p class="note">Consultando el pronóstico…</p>' : "") +
+        (c ? `<p>${tag("pronóstico")} <span class="note" data-c="fecha">${viejo ? "<b>Guardado</b>: consultado" : "Consultado"} ${esc(cuando(c.en))}${c.emitido ? `; emitido ${esc(cuando(c.emitido))}` : ""}${cargando ? " · actualizando…" : ""}</span></p>` +
+          (dias.length ? (act ? `<p data-c="ahora">Cerca de las ${horaLocal(act.t)} h: <b>${f(act.T)} °C</b>, humedad ${f(act.H)} %, DPV ${f(dpv(act.T, act.H), 1)} kPa.</p>` : "") + tabla(dias.slice(0, 3).map((d) => filaDia(d, hoy)).join(""), cabDia) +
+            `<p class="note">${lluvia.length ? "Lluvia pronosticada: " + lluvia.map((d) => `${d.dia === hoy ? "hoy" : esc(diaTxt(d.dia))} ${f(d.lluvia, 1)} mm`).join(", ") + "." : sinDato ? "Lluvia: sin dato completo." : "Sin lluvia pronosticada en estos días."} DPV es la «sed» del aire: más alto, más agua pide la planta.</p>` : '<p class="err">Lo guardado ya venció: no cubre el día de hoy. Hace falta señal para actualizarlo.</p>') +
+          (sesgo ? `<p class="warn" data-c="sesgo">${esc(sesgo)}</p>` : "") : "")) +
+      `<p data-c="luna">${L ? `🌙 ${esc(May(diaTxt(hoy)))}. ${esc(May(L.fase))}, ${L.iluminada} % iluminada.${L.principal ? "" : ` ${esc(May(L.proxima))}: ${esc(cuando(L.proxima_en))}.`}` : "🌙 Fase lunar no disponible para esta fecha."}</p>` +
+      (p ? `<div class="row"><button class="b" data-c="actualizar">Actualizar</button></div><p class="note" data-c="msg" role="status"></p>` : '<p class="note" data-c="msg" role="status"></p>') +
+      (p && dias.length > 3 ? `<details class="more" data-d="dias"><summary>Días siguientes</summary>${tabla(dias.slice(3).map((d) => filaDia(d, hoy)).join(""), cabDia)}<p class="note">Es la temperatura de la hora indicada, no la máxima del día: el pronóstico lejano viene cada 6 horas.</p></details>` : "") +
+      (p || a ? `<details class="more" data-d="recientes"><summary>Últimas semanas</summary>${observadoHtml(a)}${p ? `<div data-c="modelo"><button class="b" data-c="ver-modelo">Ver también el clima modelado (con señal)</button></div>` : ""}<p class="note">Sirve para comparar períodos. No es una indicación de riego: afuera y adentro la demanda es distinta.</p></details>` : "") +
+      (p ? `<details class="more" data-d="donde"><summary>Ubicación y fuentes</summary><p class="note" data-c="ubicacion">Punto usado: ${f(p.lat, 4)}, ${f(p.lon, 4)}. ${esc(May(p.texto))}.${c && esNum(c.altitud) ? ` Altitud que usa el pronóstico: ${f(c.altitud)} m.` : ""}</p>${ubic}
+        <p class="note">Pronóstico: <a href="https://api.met.no" target="_blank" rel="noopener">MET Norway</a> (CC BY 4.0), modelo global de unos 9 km, sin corrección local. En pruebas de FitoClima en la V Región erró en promedio 1,3 a 1,6 °C hasta 3 días, y más en días de calor. DPV: calculado con la temperatura y la humedad de esa misma hora. ET0 pronosticada: no disponible. Luna: Astronomy Engine; dato de calendario, sin recomendación de manejo.${a && a.fuentes ? " Estaciones: " + esc([...new Set([].concat(a.fuentes).map((x) => (x && x.nombre) || x))].join("; ")) + "." : ""}</p></details>` : "") + "</div>";
+    for (const d of el.querySelectorAll("details[data-d]")) if (abiertos.includes(d.dataset.d)) d.open = true;
+  }
+
+  const turnos = new WeakMap(); // si se cambia de predio mientras se consulta, la respuesta tardía no se pinta
+  async function mostrar(el, predio) {
+    const turno = {}; turnos.set(el, turno); const vigente = () => turnos.get(el) === turno;
+    if (!predio || !predio.id || predio.id === "varios") { el.dataset.predio = ""; el.innerHTML = '<p class="note">Elige un predio para ver su clima.</p>'; return; }
+    const id = predio.id; if (el.dataset.predio !== id) { el.dataset.predio = id; el.innerHTML = '<p class="note">Consultando…</p>'; } // nunca queda a la vista el clima del predio anterior
+    const p = await punto(id); if (!vigente()) return;
+    const x = { predio, p, a: leer("archivo", id), c: null, error: "", cargando: false }, g = leer("pron", id); if (p && g && mismo(g.punto, p)) x.c = g;
+    const pinta = () => { pintar(el, x); eventos(); };
+    const msg = (t) => { const m = el.querySelector('[data-c="msg"]'); if (m) m.textContent = t; };
+    const usar = (q) => { guardar("punto", id, { ...q, en: new Date().toISOString() }); mostrar(el, predio); };
+    async function traer() {
+      x.cargando = true; pinta();
+      try { x.c = await pronostico(id, p); x.error = ""; } catch (e) { x.error = e.message; }
+      x.cargando = false; if (vigente()) pinta();
+    }
+    function eventos() {
+      const q = (c) => el.querySelector(`[data-c="${c}"]`);
+      if (q("actualizar")) q("actualizar").onclick = async () => { if (x.cargando) return; if (x.c && !x.error && Date.now() < x.c.expira) { msg(`Ya tienes el último. Habrá uno nuevo desde ${cuando(x.c.expira)}.`); return; } await traer(); };
+      if (q("gps")) q("gps").onclick = () => {
+        if (!navigator.geolocation) { msg("Este navegador no da la ubicación."); return; } msg("Buscando el GPS…");
+        navigator.geolocation.getCurrentPosition((g) => { if (!vigente()) return;
+          const n = { lat: +g.coords.latitude.toFixed(5), lon: +g.coords.longitude.toFixed(5) }; if (!enChile(n)) { msg("El GPS da un punto fuera de Chile; no se usó."); return; }
+          const d = p ? km(p, n) : 0; if (d > 20 && !q("gps").dataset.si) { q("gps").dataset.si = "1"; q("gps").textContent = "Sí, usar este punto"; msg(`Estás a unos ${f(d)} km del punto de este predio. Si de verdad estás en el predio, toca de nuevo.`); return; }
+          usar({ ...n, modo: "gps", texto: `GPS del teléfono (±${Math.round(g.coords.accuracy)} m), tomado ${cuando(g.timestamp)}, sin confirmar` });
+        }, (e) => msg(e.code === 1 ? "El permiso de ubicación está denegado. Puedes escribir las coordenadas." : "El GPS todavía no tiene posición. Intenta de nuevo al aire libre."), { enableHighAccuracy: true, timeout: 30000, maximumAge: 60000 });
+      };
+      if (q("manual")) q("manual").onsubmit = (e) => { e.preventDefault(); const v = (n) => { const s = q("manual").elements[n].value.trim().replace(/[−–]/g, "-").replace(",", "."); return s ? Number(s) : NaN; }, n = { lat: v("lat"), lon: v("lon") };
+        if (!enChile(n)) { msg("Esas coordenadas no están en Chile. Revisa el signo menos."); return; } usar({ ...n, modo: "manual", texto: "escrita a mano, sin confirmar" }); };
+      if (q("archivo")) q("archivo").onchange = async (e) => { const a = e.target.files[0]; if (!a) return; try { const ids = cargarArchivo(await a.text()); if (!ids.includes(id)) { msg(`Archivo cargado, pero no trae datos de ${predio.nombre}.`); return; } await mostrar(el, predio); const m = el.querySelector('[data-c="msg"]'); if (m) m.textContent = "Archivo de clima cargado."; } catch (err) { msg(err.message); } };
+      if (q("ver-modelo")) q("ver-modelo").onclick = async () => { const d = q("modelo"); d.innerHTML = '<p class="note">Consultando…</p>'; try { const m = await modelado(id, p); if (d.isConnected) d.innerHTML = modeladoHtml(m); } catch (e) { const v = leer("modelo", id); if (d.isConnected) d.innerHTML = `<p class="err">NASA POWER ${esc(e.message)}.</p>` + (v && mismo(v.punto, p) ? modeladoHtml(v) : ""); } };
+    }
+    pinta(); if (p && !(x.c && Date.now() < x.c.expira)) await traer();
+  }
+
+  /* Al elegir un predio que ya tiene punto elegido, archivo o una consulta anterior, el pronóstico se renueva solo para tenerlo sin señal. */
+  let espera = null;
+  document.addEventListener("fp:sel", (e) => { clearTimeout(espera); const id = (e.detail || {}).predio; if (!id || id === "varios") return;
+    espera = setTimeout(async () => { if (!navigator.onLine || !(leer("punto", id) || leer("archivo", id) || leer("pron", id))) return;
+      const p = await punto(id); if (!p) return; const q = `${k("pron", id)}|${p.lat.toFixed(4)},${p.lon.toFixed(4)}`; if (Date.now() - (falló.get(q) || 0) < 3e5) return;
+      pronostico(id, p).catch(() => {}); }, 1500); });
+
+  /* Acceso desde la captura: se abre encima y al cerrar todo sigue igual (no cambia de página ni toca lo pendiente). */
+  const dlg = document.getElementById("dlgClima"), btn = document.getElementById("clima");
+  if (dlg && btn) {
+    btn.onclick = () => { const s = document.getElementById("predio"), o = s.selectedOptions[0]; dlg.showModal(); dlg.scrollTop = 0; mostrar(document.getElementById("climaIn"), s.value ? { id: s.value, nombre: s.value === "otro" ? "donde estás" : o.textContent } : null); };
+    document.getElementById("climaCerrar").onclick = () => dlg.close();
+  }
+  return { mostrar, punto, porDia, dpv, luna, cargarArchivo, LUNAS };
+})();
