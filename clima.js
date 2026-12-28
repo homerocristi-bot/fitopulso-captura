@@ -225,7 +225,7 @@ window.FPClima = (function () {
       (o.pron ? `<p class="note">Próximos 3 días: ET0 estimada de ${f(o.pron.v, 1)} mm al día, ${o.pron.dice}. Puede errar 1 mm o más.</p>` : "") + (resp.length ? `<p class="note">En el mismo período: ${esc(resp.join("; "))}.</p>` : "") +
       `<details class="more" data-d="reglas"><summary>Cómo se decide y qué no dice</summary>${con.length && sin.length ? `<p class="note">Sin comparar: ${sin.map((q) => `${esc(q.lugar)}, ${esc(q.falta)}`).join("; ")}.</p>` : ""}
         <p class="note"><b>Límites propuestos, sin validar en terreno.</b> La demanda sube o baja si la ET0 cambia ${L.et0} % o más. La humedad cambia si se mueve ${L.hum} puntos o más.</p>
-        <p class="note">Del suelo se comparan solo lecturas de terreno del mismo punto y profundidad: la última, de hasta ${L.reciente} días, con otra de hasta ${L.anterior} días antes, y con no más de ${L.riego / 60} horas de diferencia desde el riego. Las lecturas en bolsa no cuentan.</p>
+        <p class="note">Del suelo se comparan solo lecturas de terreno del mismo punto, o de su duplicado (P1 y P1D), y de la misma profundidad: la última, de hasta ${L.reciente} días, con otra de hasta ${L.anterior} días antes, y con no más de ${L.riego / 60} horas de diferencia desde el riego. Las lecturas en bolsa no cuentan.</p>
         <p class="note"><b>No dice cuánto regar.</b> La ET0 se mide afuera: indica demanda, no el consumo del cultivo dentro del invernadero. Si la humedad es la adecuada depende de la textura, que se revisa en Suelo.</p>
         <p class="note"><b>Sales: pendiente.</b> El cálculo de sales del equipo tiene un error conocido, y la CE que lee la sonda baja sola cuando el suelo se seca. Hasta corregirlo no se usa para orientar.</p></details>`;
   }

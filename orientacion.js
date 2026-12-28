@@ -11,6 +11,9 @@ window.FPOrientacion = (function () {
   const f = (x, d = 1) => x.toLocaleString("es-CL", { minimumFractionDigits: d, maximumFractionDigits: d });
   const MIN = 6e4, T = (x) => Date.parse(x.en), regado = (x) => (x.riego && esNum(x.riego.min) ? T(x) - x.riego.min * MIN : null);
   const sitio = (x) => `${x.sector_id}|${String(x.punto || "").replace(/D$/, "")}`; // Medir pide un punto nuevo para repetir el mismo día: P1D es el duplicado de P1
+  /* Al repetir un punto completo el mismo día, Medir guarda 20 y 30 cm como 10: ni tres lecturas a 10 cm, ni un 10 cm con lecturas de más, son un perfil. */
+  const dudosa = (x) => x.dudosa || x.capas.some((c) => c.prof === 10 && (c.ls || []).length > 1 && [20, 30].some((p) => ((x.capas.find((z) => z.prof === p) || {}).ls || []).length < c.ls.length));
+  const vecinos = (a, b) => (a.punto !== b.punto ? " (son dos hoyos vecinos: parte de la diferencia puede ser del lugar)" : "");
   const lugar = (x) => (x.punto && x.punto.startsWith(x.sector) ? x.punto : x.sector + (x.punto ? " · " + x.punto : ""));
   const y = (v) => (v.length < 2 ? v.join("") : v.slice(0, -1).join(", ") + " y " + v[v.length - 1]);
 
@@ -31,26 +34,27 @@ window.FPOrientacion = (function () {
     const g = new Map(); for (const x of xs) { if (!g.has(sitio(x))) g.set(sitio(x), []); g.get(sitio(x)).push(x); }
     const sitios = [];
     for (const v of g.values()) {
-      v.sort((a, b) => T(a) - T(b)); const u = v[v.length - 1], dias = (ahora - T(u)) / 864e5, out = { lugar: lugar(u).replace(/D$/, ""), sector_id: u.sector_id, en: u.en, senales: [] };
+      v.sort((a, b) => T(a) - T(b)); const ok = v.filter((x) => !dudosa(x)), u = ok[ok.length - 1] || v[v.length - 1], dias = (ahora - T(u)) / 864e5, out = { lugar: lugar(u).replace(/D$/, ""), sector_id: u.sector_id, en: u.en, senales: [] };
+      if (dudosa(v[v.length - 1]) && (!ok.length || dias > LIM.reciente)) { sitios.push({ ...out, falta: DUDA }); continue; }
       if (dias > LIM.reciente) { sitios.push({ ...out, falta: `la última medición es de hace ${Math.floor(dias)} días` }); continue; }
-      const ok = v.filter((x) => !x.dudosa); if (!ok.includes(u)) { sitios.push({ ...out, falta: "la última medición tiene profundidades dudosas" }); continue; }
       const rec = ok.filter((x) => ahora - T(x) <= LIM.reciente * 864e5), ru = regado(u);
       for (let j = rec.length - 1; j > 0 && !out.senales.some((s) => s.s === "poco"); j--) { // antes y después de un mismo pulso
         const b = rec[j], a = rec[j - 1], r = regado(b); if (r === null || T(a) >= r || r - T(a) > LIM.antes * MIN || T(b) - r > LIM.pulso * MIN) continue;
-        const ds = difs(a, b), d = (p) => (ds.find((x) => x.p === p) || {}).d; if (ds.length === 3 && d(10) >= LIM.hum && d(20) < LIM.hum && d(30) < LIM.hum) out.senales.push({ s: "poco", detalle: `después del riego: ${dice(ds)}` });
+        const ds = difs(a, b), d = (p) => (ds.find((x) => x.p === p) || {}).d; if (ds.length === 3 && d(10) >= LIM.hum && d(20) < LIM.hum && d(30) < LIM.hum) out.senales.push({ s: "poco", detalle: `después del riego: ${dice(ds)}${vecinos(a, b)}` });
       }
       for (let j = rec.length - 1; j > 0 && !out.senales.some((s) => s.s === "seca"); j--) { // entre pulsos, sin riego en medio
         const b = rec[j], a = rec[j - 1], ra = regado(a), rb = regado(b), h = (T(b) - T(a)) / MIN; if (ra === null || rb === null || Math.abs(ra - rb) > 5 * MIN || T(a) - ra < LIM.secaDesde * MIN || h < LIM.secaMin || h > LIM.secaMax) continue;
-        const ds = difs(a, b), tr = ds.find((x) => x.p === 30); if (ds.some((x) => x.p < 30 && x.d <= -LIM.hum) && !(tr && tr.d >= LIM.hum)) out.senales.push({ s: "seca", detalle: `en ${f(h / 60)} horas sin regar: ${dice(ds)}` });
+        const ds = difs(a, b), tr = ds.find((x) => x.p === 30); if (ds.some((x) => x.p < 30 && x.d <= -LIM.hum) && !(tr && tr.d >= LIM.hum)) out.senales.push({ s: "seca", detalle: `en ${f(h / 60)} horas sin regar: ${dice(ds)}${vecinos(a, b)}` });
       }
-      const pre = ok.filter((x) => { const n = (T(u) - T(x)) / 864e5; return n >= 1 && n <= LIM.anterior; }).reverse(), a = ru === null ? null : pre.find((x) => regado(x) !== null && Math.abs(x.riego.min - u.riego.min) <= LIM.riego);
-      if (a) { const ds = difs(a, u); if (ds.length >= 2) { const b = ds.filter((x) => x.d <= -LIM.hum).length, s = ds.filter((x) => x.d >= LIM.hum).length; out.senales.push({ s: b >= 2 && !s ? "baja" : s >= 2 && !b ? "sube" : !b && !s ? "igual" : "mixta", detalle: `contra hace ${Math.round((T(u) - T(a)) / 864e5)} ${Math.round((T(u) - T(a)) / 864e5) === 1 ? "día" : "días"}: ${dice(ds)}` }); } }
-      if (!out.senales.length) out.falta = ru === null ? "falta anotar la hora del último riego" : !pre.length ? "falta otra medición del mismo punto, de otro día, para comparar" : !a ? "las mediciones se hicieron a tiempos muy distintos desde el riego" : "faltan profundidades para comparar";
+      const pre = ok.filter((x) => { const n = (T(u) - T(x)) / 864e5; return n >= 1 && n <= LIM.anterior; }).reverse(), sirve = (x) => regado(x) !== null && Math.abs(x.riego.min - u.riego.min) <= LIM.riego, a = ru === null ? null : pre.find((x) => x.punto === u.punto && sirve(x)) || pre.find(sirve);
+      if (a) { const ds = difs(a, u); if (ds.length >= 2) { const b = ds.filter((x) => x.d <= -LIM.hum).length, s = ds.filter((x) => x.d >= LIM.hum).length; out.senales.push({ s: b >= 2 && !s ? "baja" : s >= 2 && !b ? "sube" : !b && !s ? "igual" : "mixta", detalle: `contra hace ${Math.round((T(u) - T(a)) / 864e5)} ${Math.round((T(u) - T(a)) / 864e5) === 1 ? "día" : "días"}: ${dice(ds)}${vecinos(a, u)}` }); } }
+      if (!out.senales.length) out.falta = dudosa(v[v.length - 1]) ? DUDA : ru === null ? "falta anotar la hora del último riego" : !pre.length ? "falta otra medición del mismo punto, de otro día, para comparar" : !a ? "las mediciones se hicieron a tiempos muy distintos desde el riego" : "faltan profundidades para comparar";
       sitios.push(out);
     }
     return { sitios: sitios.sort((a, b) => (a.en < b.en ? 1 : -1)) };
   }
 
+  const DUDA = "la última medición tiene profundidades dudosas, con más de una lectura a 10 cm";
   const CONTRA = "Señales contrarias: revisar antes de decidir";
   const TITULO = {
     poco: (d) => (d === 1 ? "Evaluar pulsos más largos" : "El agua llega a poca profundidad: revisar el pulso"), seca: () => "Evaluar pulsos más seguidos", mixta: () => "Cambió distinto según la profundidad: revisar",
