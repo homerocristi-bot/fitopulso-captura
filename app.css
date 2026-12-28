@@ -223,3 +223,24 @@ details.visita-ant{margin-top:10px;border:1px solid var(--line);border-radius:10
 .luna-dib text{fill:#eef2fa}
 .luna-dib .g{font-size:16px;font-weight:700}
 .luna-dib .c{font-size:12px;fill:#b8c4d9}
+.clima h4{margin:0;font-size:17px}
+[data-c="tendencia"]{display:flex;flex-direction:column;gap:8px}
+[data-c="tendencia"]:empty{display:none}
+.vars{flex-wrap:nowrap}
+.vars .b{flex:1;padding-left:6px;padding-right:6px}
+.vars .b[aria-pressed=true]{background:var(--leaf);color:var(--bg);border-color:var(--leaf)}
+.tend{display:block;width:100%;height:auto;touch-action:manipulation;cursor:pointer}
+.tend text{font-size:12px;fill:var(--muted)}
+.tend .n{fill:var(--ink);font-weight:600}
+.tend .fut{fill:var(--panel)}
+.tend .rej{stroke:var(--line);stroke-width:1}
+.tend .umb{stroke:var(--soil);stroke-width:1;opacity:.7}
+.tend .hoy{stroke:var(--ink);stroke-width:1.5}
+.tend .pasado,.tend .pronostico{fill:none;stroke:var(--leaf);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.tend .pronostico{stroke-dasharray:1 5;stroke-width:3}
+.tend .solo{fill:var(--leaf);stroke:none}
+.tend .cal{fill:var(--soil);stroke:var(--bg);stroke-width:1.5}
+.tend .cal.fu{fill:var(--bg);stroke:var(--soil);stroke-width:2}
+.tend .sel{stroke:var(--muted);stroke-width:1}
+.tend .selp{fill:var(--ink);stroke:var(--bg);stroke-width:2}
+.punto{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--soil)}
