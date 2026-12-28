@@ -199,3 +199,21 @@ details.visita-ant{margin-top:10px;border:1px solid var(--line);border-radius:10
 .tabla-cl thead th{font-size:13px;color:var(--muted)}
 .tabla-cl small{display:block;font-size:12px;color:var(--muted)}
 .tabla-cl.dias th,.tabla-cl.dias td{white-space:nowrap}
+
+/* mediciones de suelo (0012) */
+.suelo label{display:flex;flex-direction:column;gap:4px;font-size:15px}
+.suelo .row label{flex:1 1 140px}
+.suelo select,.suelo input[type=text]{width:100%;min-height:44px;font-size:16px}
+.suelo input[type=range]{width:100%;min-height:36px}
+.suelo .escala{margin:8px 0 12px}
+.suelo .barra{position:relative;height:16px;border-radius:8px;background:var(--panel);border:1px solid var(--line);margin-top:6px}
+.suelo .barra .util{position:absolute;top:0;bottom:0;background:var(--leaf);opacity:.35}
+.suelo .barra .aqui{position:absolute;top:-5px;bottom:-5px;width:4px;margin-left:-2px;border-radius:2px;background:var(--ink)}
+.suelo .graf-an text{fill:var(--ink)}
+.suelo [data-c=medido],.suelo [data-c=sales],.suelo [data-c=textura]{display:flex;flex-direction:column;gap:10px}
+.suelo .chips{display:flex;flex-wrap:wrap;gap:6px}
+.suelo .chips .chip{flex:0 0 auto;min-width:0;padding:8px 12px}
+.suelo .tabla-cl td{white-space:nowrap}
+.suelo .tabla-cl td small{white-space:normal}
+.suelo .tabla-cl tbody th{overflow-wrap:normal}
+.suelo [data-c=medido] th:first-child{white-space:nowrap}

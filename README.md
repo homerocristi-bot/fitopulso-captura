@@ -45,6 +45,9 @@ Este repositorio es público: **no contiene predios ni datos reales**. Los predi
 - Sincronización opcional con un servidor que cumple el contrato de `sync.js` (referencia: `servidor/servidor-prueba.mjs`).
 - Transcripción con Whisper local en un PC: `herramientas/transcribir_paquete.py` agrega la transcripción al paquete y la app la reimporta.
 
+- **Suelo** (`suelo.js` y `suelo-calculo.js`, 2026.12.28-u19): panel de la ficha y botón «Suelo medido» en la captura. Lee el respaldo de Medir
+  (`fitopulso_ng_paquete_v1`, nunca en este repositorio), separa terreno y bolsa, compara perfiles 10/20/30 cm entre dos visitas o dos puntos, y deja
+  explorar textura y sales sin tocar lo medido. La CE del agua y la normalizada quedan como «pendientes de corregir». No escribe en la base.
 - **Clima** (`clima.js`, 2026.12.28-u18): panel de la ficha y botón «Clima del predio» en la captura. Pronóstico exterior de MET Norway directo desde el
   teléfono (respeta su `Expires`, queda guardado para verlo sin señal), estaciones medidas desde un archivo privado `fitopulso-clima-v1` (nunca en este
   repositorio), clima modelado de NASA POWER a pedido y fase lunar como dato de calendario. No escribe en la base ni toca los registros.
@@ -55,6 +58,8 @@ python3 -m http.server 8080          # servir la app
 node pruebas/e2e.cjs                 # prueba de extremo a extremo (Playwright + Chromium, micrófono y cámara simulados)
 node pruebas/d2.cjs <dir-version-anterior> [salida]   # ficha, contexto por archivo y actualización sin perder datos
 node pruebas/toque.cjs <dir-version-anterior> [salida]  # evento de un toque, anulación, sin GPS/señal, respaldo y recuperación
+node pruebas/suelo-calculo.cjs                 # fórmulas de suelo contra resultados sintéticos del motor de FitoPocket
+node pruebas/suelo.cjs <dir-version-anterior> [salida]  # panel «Suelo» con un respaldo sintético de Medir
 node pruebas/clima.cjs <dir-version-anterior> [salida]  # panel «Clima» con proveedores simulados
 node pruebas/medir.cjs <dir-version-anterior> [salida]  # botón «Medir con FitoPocket» (abre Chrome) y actualización con capturas pendientes
 node pruebas/transito.cjs [salida]   # respaldo automático cifrado con clave y tránsito de prueba

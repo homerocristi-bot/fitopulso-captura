@@ -37,7 +37,7 @@ async function servir(c) {
   const vc = await p.textContent("#verCorta"); const V = (fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8").match(/-u(\d+)";/) || [])[1];
   ok(vc === "Versión " + V && await p.isVisible("#verCorta"), "0 el número de versión se ve arriba sin buscarlo (" + vc + ")");
   const botones = await p.$$eval("#cePaneles [data-panel]", (x) => x.map((e) => e.textContent.trim()));
-  ok(botones.join("|") === "Pendientes|Visitas|Análisis|Clima|Informes", "1 la ficha tiene cinco botones: Pendientes, Visitas, Análisis, Clima e Informes (" + botones.join(", ") + ")");
+  ok(botones.join("|") === "Pendientes|Visitas|Análisis|Suelo|Clima|Informes", "1 la ficha tiene seis botones: Pendientes, Visitas, Análisis, Suelo, Clima e Informes (" + botones.join(", ") + ")");
   ok(!/Resumen|Línea de tiempo|previsto/.test(await p.textContent("#cePaneles")), "2 ya no están Resumen, Línea de tiempo, Informes ni Chat");
   ok(await p.getAttribute('#cePaneles [data-panel="pendientes"]', "aria-selected") === "true", "3 abre en Pendientes");
 
@@ -55,6 +55,9 @@ async function servir(c) {
   ok(!/plantas delgadas\)/.test(nuevo), "11 el informe reemplazado no aparece como novedad");
   ok(/PRUEBA N\.º 2 · Versión 2/.test(nuevo), "12 el informe con número muestra su código");
   await foto("pendientes.png");
+
+  // Suelo: el mismo panel de suelo.js, con el predio de la ficha
+  await abrir("suelo"); t = await panelTxt(); ok(/Suelo · PRUEBA/.test(t) && /no tiene mediciones de FitoPocket/.test(t), "12a Suelo abre en la ficha con el predio elegido y dice que no hay mediciones cargadas");
 
   // Clima: el mismo panel de clima.js, con el predio de la ficha (sin punto conocido no consulta a nadie)
   await abrir("clima"); t = await panelTxt();

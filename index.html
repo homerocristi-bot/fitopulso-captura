@@ -35,7 +35,7 @@
     <select id="predio" aria-label="Predio"></select>
     <div class="chips" id="sectores" role="group" aria-label="Sector"></div>
     <p class="note">Toca uno o varios. Si al dictar nombras otro, vale lo que dices.</p>
-    <button type="button" class="b" id="clima">🌤 Clima del predio</button>
+    <div class="row"><button type="button" class="b" id="clima">🌤 Clima del predio</button><button type="button" class="b" id="suelo">🌱 Suelo medido</button></div>
   </section>
 
   <section class="card" aria-labelledby="h-central" id="secCentral">
@@ -190,6 +190,10 @@
 </div>
 
 <dialog id="dlg"><div class="in" id="dlgIn"></div></dialog>
+<dialog id="dlgSuelo" aria-label="Mediciones de suelo"><div class="in">
+  <button type="button" class="b p" id="sueloCerrar">← Volver a la captura</button>
+  <div id="sueloIn"></div>
+</div></dialog>
 <dialog id="dlgClima" aria-label="Clima del predio"><div class="in">
   <button type="button" class="b p" id="climaCerrar">← Volver a la captura</button>
   <div id="climaIn"></div>
@@ -213,6 +217,8 @@
 <script src="sesion.js"></script>
 <script src="analisis.js"></script>
 <script src="clima.js"></script>
+<script src="suelo-calculo.js"></script>
+<script src="suelo.js"></script>
 <script src="central.js"></script>
 <script src="respuestas.js"></script>
 </body>

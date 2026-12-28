@@ -81,6 +81,12 @@ jobs:
       - name: Panel «Clima» (exterior, sin señal, máxima vs hora fija, predio correcto, regreso a la captura)
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/clima.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/clima"
+      - name: Cálculos de suelo iguales a los del motor de FitoPocket
+        if: success() || failure()   # cada prueba corre aunque falle una anterior
+        run: node pruebas/suelo-calculo.cjs
+      - name: Panel «Suelo» (respaldo de Medir, antes y después, textura, sales, sin señal, regreso a la captura)
+        if: success() || failure()   # cada prueba corre aunque falle una anterior
+        run: node pruebas/suelo.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/suelo"
       - name: Consultas recibidas (WhatsApp, teléfono, correo) desde teléfono y computador
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/consultas.cjs "$RUNNER_TEMP/consultas"

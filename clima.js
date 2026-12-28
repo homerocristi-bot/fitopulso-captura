@@ -207,5 +207,7 @@ window.FPClima = (function () {
     btn.onclick = () => { const s = document.getElementById("predio"), o = s.selectedOptions[0]; dlg.showModal(); dlg.scrollTop = 0; mostrar(document.getElementById("climaIn"), s.value ? { id: s.value, nombre: s.value === "otro" ? "donde estás" : o.textContent } : null); };
     document.getElementById("climaCerrar").onclick = () => dlg.close();
   }
-  return { mostrar, punto, porDia, dpv, luna, cargarArchivo, LUNAS };
+  /* Una línea para la ficha de suelo: el día de hoy del pronóstico ya guardado, sin consultar nada. */
+  function resumen(id) { const c = leer("pron", id), hoy = diaLocal(Date.now()), d = c && porDia(c.horas).find((x) => x.dia === hoy); return d ? `Clima de afuera, hoy (pronóstico): ${f(d.T)} °C ${d.tipo === "maxima" ? "de máxima" : `a las ${d.hora} h`}, humedad ${f(d.H)} % y DPV ${f(d.dpv, 1)} kPa. Es contexto: no indica cuánto regar.` : ""; }
+  return { mostrar, resumen, punto, porDia, dpv, luna, cargarArchivo, LUNAS };
 })();

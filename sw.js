@@ -1,6 +1,6 @@
 /* Service worker: guarda la app completa en el teléfono para abrirla sin señal. */
-const CACHE = "fitopulso-captura-2026.12.28-u18";
-const ARCHIVOS = ["./", "index.html", "app.css", "app.js", "zip.js", "exif.js", "sync.js", "reglas.js", "transito.js", "resolver.js", "sesion.js", "analisis.js", "clima.js", "flujo.js", "consultas.js", "central.js", "respuestas.js", "manifest.webmanifest",
+const CACHE = "fitopulso-captura-2026.12.28-u19";
+const ARCHIVOS = ["./", "index.html", "app.css", "app.js", "zip.js", "exif.js", "sync.js", "reglas.js", "transito.js", "resolver.js", "sesion.js", "analisis.js", "clima.js", "suelo-calculo.js", "suelo.js", "flujo.js", "consultas.js", "central.js", "respuestas.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS.map((u) => new Request(u, { cache: "reload" })))));
