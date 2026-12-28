@@ -61,7 +61,7 @@ const alterado = JSON.parse(JSON.stringify(P)); alterado.hechos[0].datos.hum_raw
 
     // antes y después en dos puntos
     await p.click(S + '[data-c="antes"]'); t = await txt('[data-c="medido"]'); check(/A S1 · P1,/.test(t) && /B S1 · P1D/.test(t), "compara el antes (P1) con el después (P1D), en orden de tiempo");
-    check(/18,0.*29,0.*\+11,0más húmedo/.test(await fila(10)) && /\+0,2parecida/.test(await fila(30)), "da el cambio por profundidad y no exagera el menor de 3 puntos", await fila(10) + " / " + await fila(30));
+    check(/18,0.*29,0.*\+11,0posible alza/.test(await fila(10)) && /\+0,2sin cambio distinguible/.test(await fila(30)), "da el cambio por profundidad y no exagera el menor de 3 puntos", await fila(10) + " / " + await fila(30));
     check(/dos puntos distintos/.test(t) && /un riego anotado/.test(t), "avisa que son dos puntos y que hubo un riego entre ambas"); check(await p.$$eval(S + '[data-c="medido"] svg circle', (x) => x.length) === 6, "dibuja los dos perfiles 10/20/30"); check(await cabe(), "cabe en 360 px"); await p.screenshot({ path: path.join(OUT, "1_antes_despues.png") });
     await p.click(S + '[data-v="ce"]'); check(/no comparable/.test(await fila(10)) && /comparable/.test(await fila(30)) && !/no comparable/.test(await fila(30)), "la CE solo se dice comparable con humedad y temperatura parecidas"); await p.click(S + '[data-v="hum"]');
     check(!(await opciones("b")).some((x) => /bolsa/.test(x)), "no ofrece comparar terreno con bolsa");

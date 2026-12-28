@@ -8,7 +8,7 @@
 window.FPSuelo = (function () {
   "use strict";
   const C = window.FPSueloCalculo, TZ = "America/Santiago", SEP = 30 * 6e4; // más de 30 min sin medir en un punto = otra visita
-  const PARECIDO = { hum: 3, temp: 1.5 }; // criterios provisorios de FitoPocket (FP-GUI-1 y FP-PRO-6), sin validar en terreno
+  const PARECIDO = { hum: 3, cambio: 5, temp: 1.5 }; // criterios provisorios de FitoPocket (FP-GUI-1 y FP-PRO-6), sin validar en terreno
   const VARS = { hum: { nombre: "Humedad", u: "%", d: 1, cambio: "puntos" }, ce: { nombre: "CE aparente", u: "dS/m", d: 3, cambio: "dS/m" }, temp: { nombre: "Temperatura", u: "°C", d: 1, cambio: "°C" } };
   const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const esNum = (x) => typeof x === "number" && isFinite(x);
@@ -88,11 +88,12 @@ window.FPSuelo = (function () {
   function unaHtml(x) {
     return tabla([x.modo === "bolsa" ? "Muestra" : "Prof.", "Humedad (%)", "CE aparente (dS/m)", "Temp. (°C)"], x.capas.map((c) => `<tr data-capa="${esc(c.prof)}"><th scope="row">${esc(capaTxt(c.prof))}${reps(c)}</th>${["hum", "ce", "temp"].map((v) => `<td>${f(c[v], VARS[v].d)}${rango(c, v)}</td>`).join("")}</tr>`).join(""));
   }
+  const grado = (d) => { const n = Math.round(Math.abs(d) * 10) / 10; return n < PARECIDO.hum ? 0 : n < PARECIDO.cambio ? 1 : 2; }; // mismos límites que orientacion.js
   const comparables = (a, b) => esNum(a.hum) && esNum(b.hum) && esNum(a.temp) && esNum(b.temp) && Math.abs(a.hum - b.hum) <= PARECIDO.hum && Math.abs(a.temp - b.temp) <= PARECIDO.temp;
   function dosHtml(a, b, v) {
     const V = VARS[v], profs = [...new Set([...a.capas, ...b.capas].map((c) => c.prof))].sort((x, y) => (esNum(x) ? x : 999) - (esNum(y) ? y : 999));
     const filas = profs.map((p) => { const x = a.capas.find((c) => c.prof === p), y = b.capas.find((c) => c.prof === p), hay = x && y && esNum(x[v]) && esNum(y[v]), d = hay ? y[v] - x[v] : null;
-      const lee = !hay ? "falta una" : v === "hum" ? (Math.abs(d) < PARECIDO.hum ? "parecida" : d > 0 ? "más húmedo" : "más seco") : v === "ce" ? (comparables(x, y) ? "comparable" : "no comparable") : "";
+      const lee = !hay ? "falta una" : v === "hum" ? ["sin cambio distinguible", "dudoso, repetir", d > 0 ? "posible alza" : "posible baja"][grado(d)] : v === "ce" ? (comparables(x, y) ? "comparable" : "no comparable") : "";
       return `<tr data-capa="${esc(p)}"><th scope="row">${esc(capaTxt(p))}</th><td>${x ? f(x[v], V.d) + reps(x) : "—"}</td><td>${y ? f(y[v], V.d) + reps(y) : "—"}</td><td>${hay ? `<b>${signo(d, V.d)}</b>` : "—"}${lee ? `<small>${lee}</small>` : ""}</td></tr>`; }).join("");
     return tabla([a.modo === "bolsa" ? "Muestra" : "Prof.", `A <small>${esc(cuando(a.en))}</small>`, `B <small>${esc(cuando(b.en))}</small>`, `${a.modo === "bolsa" || a.sector_id !== b.sector_id ? "Diferencia" : "Cambio"} (${V.cambio})`], filas);
   }
@@ -221,7 +222,7 @@ window.FPSuelo = (function () {
         (b ? `<div data-c="medido"><p><b>A</b> ${esc(nombre(a))}<br><b>B</b> ${esc(nombre(b))}</p>` : '<div data-c="medido">') +
         (b || evo || a0.capas.length > 1 ? `<div class="chips" data-c="vars">${Object.entries(VARS).map(([i, V]) => `<button class="chip" data-v="${i}" aria-pressed="${S.v === i}">${V.nombre}</button>`).join("")}</div>` : "") +
         (b ? dosHtml(a, b, S.v) : unaHtml(a)) + perfilSvg(a, b, S.v, s) +
-        (b && S.v === "hum" ? `<p class="note">Un cambio menor de ${PARECIDO.hum} puntos se toma como parecido; es un criterio provisorio.</p>` : b && S.v === "ce" ? `<p class="note">«No comparable»: cambió la humedad más de ${PARECIDO.hum} puntos o la temperatura más de ${f(PARECIDO.temp, 1)} °C, y eso mueve la CE aunque haya la misma sal.</p>` : "") +
+        (b && S.v === "hum" ? `<p class="note">Menos de ${PARECIDO.hum} puntos no se distingue del error de la sonda; de ${PARECIDO.hum} a menos de ${PARECIDO.cambio} es dudoso; ${PARECIDO.cambio} o más es un posible cambio. Criterio provisorio de FitoPocket, probado en bolsa y no en terreno.</p>` : b && S.v === "ce" ? `<p class="note">«No comparable»: cambió la humedad más de ${PARECIDO.hum} puntos o la temperatura más de ${f(PARECIDO.temp, 1)} °C, y eso mueve la CE aunque haya la misma sal.</p>` : "") +
         avisos.map((x) => `<p class="note" data-c="aviso">${esc(x)}</p>`).join("") + (!b ? contexto(a) : contexto(a) === contexto(b) ? contexto(a, "A y B: ") : contexto(a, "A: ") + contexto(b, "B: ")) + "</div>" +
         (evo ? `<details class="more" data-d="evo"><summary>Evolución de ${esc(a0.punto)}</summary>${evo}</details>` : "") +
         `<details class="more" data-d="orig"><summary>Lecturas originales (${a.lecturas.length + (b ? b.lecturas.length : 0)})</summary>${b ? "<p><b>A</b></p>" : ""}${originales(a)}${b ? `<p><b>B</b></p>${originales(b)}` : ""}</details>` +
