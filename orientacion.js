@@ -1,7 +1,7 @@
 /* Orientación de riego del panel «Clima» (pedida por el director, 28-12): junta la demanda de agua del aire (ET0 medida en estación) con las mediciones de
    terreno de FitoPocket y dice qué conviene EVALUAR. Solo reglas, sin pantalla ni datos propios.
    - Nunca da un porcentaje ni una cantidad de riego. La ET0 exterior indica demanda; no es el consumo del cultivo dentro del invernadero.
-   - Del suelo solo se comparan lecturas de terreno del mismo punto y profundidad, con un tiempo parecido desde el último riego. Las de bolsa no cuentan.
+   - Del suelo solo se comparan lecturas de terreno del mismo punto y profundidad, con un tiempo parecido desde el TÉRMINO del último riego (Medir guarda una sola hora y la guía pide anotar esa). Las de bolsa no cuentan.
    - No usa la CE del agua del suelo ni la CE normalizada (error conocido), ni la CE aparente: baja sola cuando el suelo se seca.
    - Los límites de LIM son una PROPUESTA, sin validar en terreno. */
 window.FPOrientacion = (function () {
@@ -48,7 +48,7 @@ window.FPOrientacion = (function () {
       }
       const pre = ok.filter((x) => { const n = (T(u) - T(x)) / 864e5; return n >= 1 && n <= LIM.anterior; }).reverse(), sirve = (x) => regado(x) !== null && Math.abs(x.riego.min - u.riego.min) <= LIM.riego, a = ru === null ? null : pre.find((x) => x.punto === u.punto && sirve(x)) || pre.find(sirve);
       if (a) { const ds = difs(a, u); if (ds.length >= 2) { const b = ds.filter((x) => x.d <= -LIM.hum).length, s = ds.filter((x) => x.d >= LIM.hum).length; out.senales.push({ s: b >= 2 && !s ? "baja" : s >= 2 && !b ? "sube" : !b && !s ? "igual" : "mixta", detalle: `contra hace ${Math.round((T(u) - T(a)) / 864e5)} ${Math.round((T(u) - T(a)) / 864e5) === 1 ? "día" : "días"}: ${dice(ds)}${vecinos(a, u)}` }); } }
-      if (!out.senales.length) out.falta = dudosa(v[v.length - 1]) ? DUDA : ru === null ? "falta anotar la hora del último riego" : !pre.length ? "falta otra medición del mismo punto, de otro día, para comparar" : !a ? "las mediciones se hicieron a tiempos muy distintos desde el riego" : "faltan profundidades para comparar";
+      if (!out.senales.length) out.falta = dudosa(v[v.length - 1]) ? DUDA : ru === null ? "falta anotar la hora en que terminó el último riego" : !pre.length ? "falta otra medición del mismo punto, de otro día, para comparar" : !a ? "las mediciones se hicieron a tiempos muy distintos desde el riego" : "faltan profundidades para comparar";
       sitios.push(out);
     }
     return { sitios: sitios.sort((a, b) => (a.en < b.en ? 1 : -1)) };
