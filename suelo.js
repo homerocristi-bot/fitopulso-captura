@@ -99,7 +99,7 @@ window.FPSuelo = (function () {
   /* Perfil: profundidad hacia abajo, valor hacia el lado. A hueco y punteado, B lleno. */
   function perfilSvg(a, b, v, s) {
     const capas = (x) => (x ? x.capas.filter((c) => esNum(c.prof) && esNum(c[v])) : []), A = capas(a), B = capas(b); if (A.length < 2 && B.length < 2) return "";
-    const marcas = s && v === "hum" ? [["PMP", 100 * s.pmp], ["CC", 100 * s.cc]] : [], xs = [...A, ...B].map((c) => c[v]).concat(marcas.map((m) => m[1])), W = 340, H = 190, L = 44, T = 24, piso = Math.max(30, ...[...A, ...B].map((c) => c.prof)) + 5;
+    const marcas = s && v === "hum" ? [["PMP est.", 100 * s.pmp], ["CC est.", 100 * s.cc]] : [], xs = [...A, ...B].map((c) => c[v]).concat(marcas.map((m) => m[1])), W = 340, H = 190, L = 44, T = 24, piso = Math.max(30, ...[...A, ...B].map((c) => c.prof)) + 5;
     let x0 = Math.min(...xs), x1 = Math.max(...xs); const m = Math.max((x1 - x0) * 0.12, v === "ce" ? 0.05 : 1); x0 = Math.max(0, x0 - m); x1 += m;
     const X = (n) => L + (n - x0) / (x1 - x0) * (W - L - 14), Y = (p) => T + p / piso * (H - T - 24), d = v === "ce" ? 2 : 0;
     const serie = (cs, cls, hueco) => (cs.length ? `<g class="${cls}"><path class="ln" d="${cs.map((c, i) => `${i ? "L" : "M"}${X(c[v]).toFixed(1)},${Y(c.prof).toFixed(1)}`).join(" ")}"${hueco ? ' stroke-dasharray="6 4"' : ""}/>${cs.map((c) => `<circle class="${hueco ? "pt-ded" : "pt"}" cx="${X(c[v]).toFixed(1)}" cy="${Y(c.prof).toFixed(1)}" r="4.5"/>`).join("")}</g>` : "");
