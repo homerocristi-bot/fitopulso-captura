@@ -3,7 +3,7 @@
    Todo lo demás (transcripciones, lecturas, revisiones) son capas nuevas que lo referencian por su huella SHA-256. */
 "use strict";
 (() => {
-const VERSION = "2026.12.28-u19";
+const VERSION = "2026.12.30-u23";
 /* Predios de demostración: se usan solo mientras el teléfono no tenga una ficha cargada.
    Los predios reales NO van en este código (repositorio público): llegan en un archivo de ficha (fitopulso-ficha-v1)
    generado desde las identidades canónicas del núcleo (ng.lugares) y se guardan solo en el teléfono. */
@@ -1505,11 +1505,13 @@ function visorAjustar(z) {
   caja.scrollLeft = cx * img.width - caja.clientWidth / 2; caja.scrollTop = cy * img.height - caja.clientHeight / 2;
 }
 function abrirVisor(src) {
-  const img = $("vImg"); img.style.width = ""; $("visor").hidden = false; document.body.style.overflow = "hidden";
+  const img = $("vImg"); img.style.width = ""; if (!$("visor").open) $("visor").showModal(); /* modal: queda por encima de la ficha del registro, que también lo es */ document.body.style.overflow = "hidden";
   img.onload = () => visorAjustar(1); img.src = src; if (img.complete) visorAjustar(1);
   if (!history.state || !history.state.visor) history.pushState({ visor: true }, ""); // «atrás» del teléfono cierra la foto
 }
-function cerrarVisor() { if ($("visor").hidden) return; $("visor").hidden = true; document.body.style.overflow = ""; $("vImg").removeAttribute("src"); }
+function cerrarVisor() { if ($("visor").open) $("visor").close(); }
+// por ✕, por «atrás» o porque el navegador cerró el diálogo: siempre termina aquí, sin dejar un «atrás» de más
+$("visor").addEventListener("close", () => { document.body.style.overflow = ""; $("vImg").removeAttribute("src"); if (history.state && history.state.visor) history.back(); });
 document.addEventListener("click", (e) => { const im = e.target.closest && e.target.closest(".att img"); if (im) { e.preventDefault(); abrirVisor(im.src); } });
 $("vMas").onclick = () => visorAjustar(visor.z * 1.6); $("vMenos").onclick = () => visorAjustar(visor.z / 1.6);
 $("vCerrar").onclick = () => { if (history.state && history.state.visor) history.back(); else cerrarVisor(); };
