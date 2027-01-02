@@ -2,7 +2,7 @@
 """Resumen de estaciones (fitopulso-estacion-v1) y enlace de cada predio con su estación, para el panel Clima de la ficha.
 Solo LEE la carpeta clima/ del repositorio privado. Uso: python3 -I resumen_medido.py <carpeta clima> <salida.json> [--ahora AAAA-MM-DDTHH:MMZ] [--config ajustes.json]
 Este código es público y no lleva datos; la SALIDA sí son datos reales de clientes: nunca a un repositorio ni a una página pública.
-ajustes.json (privado, opcional): {"cerca": {...como CERCA}, "estaciones": {"<código>": {"desnivel_m": -10, "mismo_valle": true}}}
+ajustes.json (privado, opcional): {"cerca": {...como CERCA}, "estaciones": {"<código>": {"desnivel_m": -10, "mismo_valle": true, "nota": "…"}}, "puntos": {"<punto>": {"estado", "procedencia", "ubicacion"}}}
 
 Lecturas: últimos 4 días cada 15 minutos, con sus marcas. Días: 35, en hora de Chile, de 00:00 a 23:45; el día en curso no sale y todos se
 recalculan en cada envío. Reglas de FitoClima (FC-DMC-3, 02-01-2027), por variable; si una no cumple, solo esa va en null:
@@ -22,7 +22,7 @@ iso = lambda t: t.strftime("%Y-%m-%dT%H:%MZ")
 marcada = lambda r, c: any(x.split(":")[0].strip() == c for x in r["marcas"].replace("|", ";").replace(",", ";").replace(" ", ";").split(";"))
 VALIDAS, HUECO_TEMP, HUECO_RAD, DIAS, PASO = 0.9, 4, 2, 35, timedelta(minutes=15)
 # Propuesta de FitoClima, SIN aprobar por el director. «mismo_valle» no se puede calcular: se declara en los ajustes.
-CERCA = {"km": 5, "desnivel_m": 100, "texto": "«Cerca»: hasta 5 km, 100 m de desnivel y mismo valle (criterio provisional de FitoClima, sin aprobar)"}
+CERCA = {"km": {"temp_c": 5, "hr_pct": 5, "radiacion_wm2": 15}, "desnivel_m": 100, "texto": "«Cerca»: hasta 5 km (15 km para el total diario de radiación), 100 m de desnivel y mismo valle; criterio provisional, sin aprobar"}
 def km(a, b):
     r = math.pi / 180; h = math.sin((b["lat"]-a["lat"])*r/2)**2 + math.cos(a["lat"]*r)*math.cos(b["lat"]*r)*math.sin((b["lon"]-a["lon"])*r/2)**2
     return 12742 * math.asin(math.sqrt(h))
@@ -67,10 +67,10 @@ def resumen(clima, est, ahora):
         "descargado_utc": max(desc), "campos": ["t", *COLS, "marcas"], "lecturas": lect, "campos_dia": ["dia", "tmax_c", "tmin_c", "hr_pct", "rad_mj", "lecturas", "marcadas"], "dias": dias}
 def enlace(est, punto, aj):
     """Hoy sale de estaciones.json (una estación, un predio). El formato ya admite varios predios por estación y varias estaciones por predio."""
-    d, e, c = km(punto, est), aj.get("estaciones", {}).get(est["codigo"], {}), {**CERCA, **aj.get("cerca", {})}; dz = e.get("desnivel_m")
-    cerca = d <= c["km"] and dz is not None and abs(dz) <= c["desnivel_m"] and e.get("mismo_valle") is True
-    return {"predio_id": est["predio_ng"], "punto": {"lat": punto["lat"], "lon": punto["lon"], "estado": "provisional", "procedencia": "mediana de GPS del teléfono"},
-        "medido": [{"estacion": est["codigo"], "variables": COLS, "km": round(d, 1), "nivel": "cerca" if cerca else "lejos", "criterio": c["texto"], "ubicacion": "según un punto GPS provisional del predio", "desnivel_m": dz}]}
+    d, e, c = km(punto, est), aj.get("estaciones", {}).get(est["codigo"], {}), {**CERCA, **aj.get("cerca", {})}; dz = e.get("desnivel_m"); pu = aj.get("puntos", {}).get(punto.get("id"), {})
+    cerca = d <= min(c["km"][v] for v in COLS) and dz is not None and abs(dz) <= c["desnivel_m"] and e.get("mismo_valle") is True
+    return {"predio_id": est["predio_ng"], "punto": {"lat": punto["lat"], "lon": punto["lon"], "estado": pu.get("estado", "provisional"), "procedencia": pu.get("procedencia", "mediana de GPS del teléfono")},
+        "medido": [{"estacion": est["codigo"], "variables": COLS, "km": round(d, 1), "nivel": "cerca" if cerca else "lejos", "criterio": c["texto"], "ubicacion": pu.get("ubicacion", "según un punto GPS provisional del predio"), "desnivel_m": dz, "nota": e.get("nota")}]}
 if __name__ == "__main__":
     q = argparse.ArgumentParser(); q.add_argument("clima", type=Path); q.add_argument("salida"); q.add_argument("--ahora", type=ts, default=datetime.now(U)); q.add_argument("--config"); q = q.parse_args()
     lee = lambda f: json.load(open(f, encoding="utf8")); aj = lee(q.config) if q.config else {}

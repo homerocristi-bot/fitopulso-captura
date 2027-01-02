@@ -5,7 +5,7 @@
      campos: ["t","temp_c","hr_pct","radiacion_wm2","marcas"], lecturas: [["2026-01-01T00:15Z",20.1,80,0,""]…],   (últimos días, cada 15 minutos)
      campos_dia: ["dia","tmax_c","tmin_c","hr_pct","rad_mj","lecturas","marcadas"], dias: [["2026-01-01",27,18,70,24.1,96,0]…] }]   (días de Chile)
    Lo arma herramientas/resumen_medido.py, con las reglas de cálculo de cada día.
-   predios: [{ predio_id, punto, medido: [{ estacion: código, variables: ["temp_c","hr_pct","radiacion_wm2"], km, desnivel_m, nivel: "cerca"|"lejos", criterio, ubicacion }] }]
+   predios: [{ predio_id, punto, medido: [{ estacion: código, variables: ["temp_c","hr_pct","radiacion_wm2"], km, desnivel_m, nivel: "cerca"|"lejos", criterio, ubicacion, nota }] }]
    Lo marcado como dudoso no se dibuja; lo que falta queda como hueco. Lo medido y lo pronosticado nunca se unen en una sola línea.
    Este archivo es público: no lleva datos, nombres ni ids reales. */
 (function (raiz) {
@@ -78,7 +78,7 @@
       ${n ? `<p class="note" data-c="med-dudosas">${n === 1 ? "1 lectura dudosa no se dibuja" : `${f(n)} lecturas dudosas no se dibujan`}.</p>` : ""}
       ${filas.length ? `<details class="more" data-d="med-historial"><summary>Historial por día</summary><table class="tabla-cl"><thead><tr><th scope="col">Día</th><th scope="col">Máx. °C</th><th scope="col">Mín. °C</th><th scope="col">Hum. %</th><th scope="col">Rad. MJ/m²</th></tr></thead><tbody>${filas.map(([d, r]) => `<tr><th scope="row">${esc(diaTxt(d))}${r[4] ? "\u00a0*" : ""}</th>${r.slice(0, 4).map((x, i) => `<td>${esNum(x) ? f(x, i === 2 ? 0 : 1) : "–"}</td>`).join("")}</tr>`).join("")}</tbody></table>
         <p class="note">Humedad: promedio del día. Radiación: total del día, estimado. «–»: faltan lecturas.${filas.some(([, r]) => r[4]) ? " *: se descartaron lecturas dudosas." : ""}</p></details>` : ""}
-      <details class="more" data-d="med-fuente"><summary>Fuente y límites</summary>${ms.map((x) => `<p class="note">${esc(x.est.nombre)}, estación ${esc(x.est.codigo)}. Fuente: ${esc(x.est.fuente)}. Última descarga: ${esc(cuando(x.est.descargado_utc))}. ${esNum(x.desnivel_m) ? "Distancia y desnivel estimados" : "Distancia estimada"}${x.ubicacion ? `, ${esc(x.ubicacion)}` : ""}.${x.criterio ? ` ${esc(x.criterio)}.` : ""}</p>`).join("")}
+      <details class="more" data-d="med-fuente"><summary>Fuente y límites</summary>${ms.map((x) => `<p class="note">${esc(x.est.nombre)}, estación ${esc(x.est.codigo)}. Fuente: ${esc(x.est.fuente)}. Última descarga: ${esc(cuando(x.est.descargado_utc))}. ${esNum(x.desnivel_m) ? "Distancia y desnivel estimados" : "Distancia estimada"}${x.ubicacion ? `, ${esc(x.ubicacion)}` : ""}.${x.criterio ? ` ${esc(x.criterio)}.` : ""}${x.nota ? ` ${esc(x.nota)}` : ""}</p>`).join("")}
         <p class="note">Se mide cada 15 minutos y se descarga una vez al día. No representa el interior del invernadero. La diferencia entre lo medido y lo pronosticado incluye la distancia entre la estación y el predio. MET Norway no pronostica radiación.</p></details>`;
   }
   /* x: estado del panel (x.c, el pronóstico). ms: enlaces del predio con su estación en .est. Solo repinta su propia sección. */

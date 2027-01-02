@@ -29,5 +29,5 @@ x = dia(marca={i: "temp_c:salto" for i in range(40, 45)}); check(x[1] is None an
 sol = [i for i, t in enumerate(M.horas_dia(D)) if M.de_dia(t, -33, -71)]; check(25 <= sol[0] <= 28 and 82 <= sol[-1] <= 85, "sol en enero a 33° S: de 6:45 a 21 h", (sol[0] / 4, sol[-1] / 4))
 p, e = {"lat": -33.0, "lon": -71.0}, {**EST, "lat": -33.02, "predio_ng": "pred_b"}; niv = lambda aj: M.enlace(e, p, {"estaciones": {"000000": aj}})["medido"][0]["nivel"]
 check(niv({"desnivel_m": -20, "mismo_valle": True}) == "cerca" and niv({"desnivel_m": -120, "mismo_valle": True}) == "lejos" and niv({"desnivel_m": -20}) == "lejos", "«cerca» exige distancia, desnivel y valle declarados")
-check(M.enlace(e, p, {"cerca": {"km": 1}, "estaciones": {"000000": {"desnivel_m": 0, "mismo_valle": True}}})["medido"][0]["nivel"] == "lejos", "el criterio se cambia por configuración")
+check(M.enlace(e, p, {"cerca": {"km": {c: 1 for c in M.COLS}}, "estaciones": {"000000": {"desnivel_m": 0, "mismo_valle": True}}})["medido"][0]["nivel"] == "lejos", "el criterio se cambia por configuración")
 print(f"\n{mal} fallan"); sys.exit(bool(mal))
