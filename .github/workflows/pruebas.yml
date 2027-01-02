@@ -83,7 +83,7 @@ jobs:
         run: node pruebas/clima.cjs "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/clima"
       - name: Mediciones de la estación en el panel «Clima» (medido y pronosticado separados, dudosos, huecos, atraso)
         if: success() || failure()   # cada prueba corre aunque falle una anterior
-        run: node pruebas/medido.cjs "$RUNNER_TEMP/medido"
+        run: python3 pruebas/resumen_medido.py && node pruebas/medido.cjs "$RUNNER_TEMP/medido"
       - name: Cálculos de suelo iguales a los del motor de FitoPocket
         if: success() || failure()   # cada prueba corre aunque falle una anterior
         run: node pruebas/suelo-calculo.cjs
