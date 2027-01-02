@@ -89,11 +89,14 @@ window.FPClima = (function () {
     const v = { en: new Date().toISOString(), dia: hoy, punto: { lat: p.lat, lon: p.lon }, tramos }; guardar("modelo", id, v); return v;
   }
 
-  /* ---- archivo de FitoClima: { formato: "fitopulso-clima-v1", generado, predios: [{ predio_id, punto, estaciones, periodos, dias_calor, poca_luz, sesgo_pronostico, limites, fuentes }] } ---- */
+  /* ---- archivo de FitoClima: { formato: "fitopulso-clima-v1", generado, predios: [{ predio_id, punto, estaciones, periodos, dias_calor, poca_luz, sesgo_pronostico, limites, fuentes, medido }] } ---- */
   function cargarArchivo(txt) {
     let d; try { d = JSON.parse(txt); } catch (e) { throw new Error("El archivo no se puede leer."); }
     if (!d || d.formato !== "fitopulso-clima-v1" || !Array.isArray(d.predios) || !d.predios.length) throw new Error("No es un archivo de clima de FitoPulso.");
-    for (const p of d.predios) { if (!p || !p.predio_id || (p.punto && !enChile(p.punto)) || (p.periodos && !Array.isArray(p.periodos))) throw new Error("El archivo de clima está incompleto; no se cargó nada."); }
+    const ests = d.estaciones || [], codigos = Array.isArray(ests) ? ests.map((e) => e && e.codigo) : [];
+    if (!Array.isArray(ests) || !ests.every(FPMedido.estacionBien) || new Set(codigos).size !== codigos.length) throw new Error("El archivo de clima está incompleto; no se cargó nada.");
+    for (const p of d.predios) { if (!p || !p.predio_id || (p.punto && !enChile(p.punto)) || (p.periodos && !Array.isArray(p.periodos)) || (p.medido && !FPMedido.enlacesBien(p.medido, codigos))) throw new Error("El archivo de clima está incompleto; no se cargó nada."); }
+    for (const e of ests) if (!guardar("estacion", e.codigo, e)) throw new Error("No queda espacio en el teléfono para guardarlo."); // una vez, aunque la usen varios predios
     for (const p of d.predios) if (!guardar("archivo", p.predio_id, { ...p, generado: d.generado || null })) throw new Error("No queda espacio en el teléfono para guardarlo.");
     return d.predios.map((p) => p.predio_id);
   }
@@ -165,14 +168,17 @@ window.FPClima = (function () {
           (dias.length ? (act ? `<p data-c="ahora">Cerca de las ${horaLocal(act.t)} h: <b>${f(act.T)} °C</b>, humedad ${f(act.H)} %, DPV ${f(dpv(act.T, act.H), 1)} kPa.</p>` : "") + tabla(dias.slice(0, 3).map((d) => filaDia(d, hoy)).join(""), cabDia) +
             `<p class="note">${lluvia.length ? "Lluvia pronosticada: " + lluvia.map((d) => `${d.dia === hoy ? "hoy" : esc(diaTxt(d.dia))} ${f(d.lluvia, 1)} mm`).join(", ") + "." : sinDato ? "Lluvia: sin dato completo." : "Sin lluvia pronosticada en estos días."} DPV es la «sed» del aire: más alto, más agua pide la planta.</p>` : '<p class="err">Lo guardado ya venció: no cubre el día de hoy. Hace falta señal para actualizarlo.</p>') +
           (sesgo ? `<p class="warn" data-c="sesgo">${esc(sesgo)}</p>` : "") : "")) +
+      (a && a.medido && a.medido.length ? '<section data-c="medido"></section>' : "") +
       `<p data-c="luna">${L ? `🌙 ${esc(May(diaTxt(hoy)))}. ${esc(May(L.fase))}, ${L.iluminada} % iluminada.${L.principal ? "" : ` ${esc(May(L.proxima))}: ${esc(cuando(L.proxima_en))}.`}` : "🌙 Fase lunar no disponible para esta fecha."}</p>` +
       (R ? `<p data-c="distancia">Distancia a la Tierra: <b>unos ${f(R.km)} km</b>, ${R.acerca ? "acercándose" : "alejándose"}. Punto ${esc(R.proximo)}: ${esc(cuando(R.proximo_en))}, ${f(R.proximo_km)} km.</p><p data-c="savia">Savia <b>${R.savia}</b> ${tag("criterio 4D", "st0")} <span class="note">porque la Luna se ${R.acerca ? "acerca" : "aleja"}. Es una hipótesis, no una medición.</span></p>` : "") +
       (p ? `<div class="row"><button class="b" data-c="actualizar">Actualizar</button></div><p class="note" data-c="msg" role="status"></p>` : '<p class="note" data-c="msg" role="status"></p>') +
       (p && dias.length > 3 ? `<details class="more" data-d="dias"><summary>Días siguientes</summary>${tabla(dias.slice(3).map((d) => filaDia(d, hoy)).join(""), cabDia)}<p class="note">Es la temperatura de la hora indicada, no la máxima del día: el pronóstico lejano viene cada 6 horas.</p></details>` : "") +
-      (p || a ? `<details class="more" data-d="recientes"><summary>Últimas semanas</summary>${observadoHtml(a)}${p ? `<div data-c="modelo"><button class="b" data-c="ver-modelo">Ver también el clima modelado (con señal)</button></div>` : ""}<p class="note">Sirve para comparar períodos. No es una indicación de riego: afuera y adentro la demanda es distinta.</p></details>` : "") +
+      (p || a ? `<details class="more" data-d="recientes"><summary>Últimas semanas</summary>${a && (a.medido || []).length && !(a.periodos || []).length ? "" : observadoHtml(a)}${p ? `<div data-c="modelo"><button class="b" data-c="ver-modelo">Ver también el clima modelado (con señal)</button></div>` : ""}<p class="note">Sirve para comparar períodos. No es una indicación de riego: afuera y adentro la demanda es distinta.</p></details>` : "") +
       (p ? `<details class="more" data-d="donde"><summary>Ubicación y fuentes</summary><p class="note" data-c="ubicacion">Punto usado: ${f(p.lat, 4)}, ${f(p.lon, 4)}. ${esc(May(p.texto))}.${c && esNum(c.altitud) ? ` Altitud que usa el pronóstico: ${f(c.altitud)} m.` : ""}</p>${ubic}
         <p class="note">Pronóstico: <a href="https://api.met.no" target="_blank" rel="noopener">MET Norway</a> (CC BY 4.0), modelo global de unos 9 km, sin corrección local. En pruebas de FitoClima en la V Región erró en promedio 1,3 a 1,6 °C hasta 3 días, y más en días de calor. DPV: calculado con la temperatura y la humedad de esa misma hora. ET0 pronosticada: no disponible. Luna: fase, fechas y distancia calculadas (centro a centro); savia según el modelo 4D de FitoPulso, sin comprobar en ensayo. Sin recomendación de manejo.${a && a.fuentes ? " Estaciones: " + esc([...new Set([].concat(a.fuentes).map((x) => (x && x.nombre) || x))].join("; ")) + "." : ""}</p></details>` : "") + "</div>";
     for (const d of el.querySelectorAll("details[data-d]")) if (abiertos.includes(d.dataset.d)) d.open = true;
+    FPMedido.pintar(el.querySelector('section[data-c="medido"]'), x, ((a && a.medido) || []).map((m) => ({ ...m, est: leer("estacion", m.estacion) })));
+    for (const d of el.querySelectorAll('section[data-c="medido"] details[data-d]')) if (abiertos.includes(d.dataset.d)) d.open = true;
   }
 
   const turnos = new WeakMap(); // si se cambia de predio mientras se consulta, la respuesta tardía no se pinta
